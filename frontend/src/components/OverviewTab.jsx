@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatINR } from '../services/api';
-import { LANG_LABELS } from '../data/mockData';
+import { INDIAN_LANGUAGES, LANG_LABELS } from '../data/mockData';
 
 const STATUS_META = {
   pending: { label: 'Pending', dot: 'bg-slate-400', cls: 'text-slate-700 bg-slate-100/90' },
@@ -147,10 +147,12 @@ export default function OverviewTab({
               onChange={(e) => setLangFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-teal-500"
             >
-              <option value="All">All languages</option>
-              <option value="hi">Hindi</option>
-              <option value="hinglish">Hinglish</option>
-              <option value="en">English</option>
+              <option value="All">All 22+ languages</option>
+              {INDIAN_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name} ({l.native})
+                </option>
+              ))}
             </select>
 
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-medium">

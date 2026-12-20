@@ -32,7 +32,7 @@ import AnalyticsTab from './components/AnalyticsTab';
 const TAB_TITLES = {
   overview: {
     title: 'Fee Recovery Overview',
-    subtitle: 'Prioritized parent accounts across Hindi, Hinglish, and English.',
+    subtitle: 'Prioritized parent accounts across all 22 scheduled Indian languages.',
   },
   voice: {
     title: 'Live Voice Studio',

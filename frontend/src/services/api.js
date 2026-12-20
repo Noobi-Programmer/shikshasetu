@@ -1,3 +1,5 @@
+import { LANG_MAP } from '../data/mockData';
+
 // Native integration with ShikshaSetu Voice FastAPI backend (Vite proxies /api -> localhost:8000)
 // Falls back cleanly to offline Smart Demo Mode if the backend is not running.
 
@@ -184,10 +186,12 @@ export function offlineVoiceFallback(student, utterance, language, turnNumber = 
   }
 
   if (turnNumber === 1) {
+    const langMeta = LANG_MAP[language] || LANG_MAP.hi;
+    const greeting = langMeta.greeting.replace('{parent}', student.parent_name);
     return {
       ok: true,
       intent: 'rpv_disclosure',
-      reply_text: `Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Kya main ${student.parent_name} ji se baat kar rahi hoon?`,
+      reply_text: greeting,
       ptp_date: null,
       utr_number: null,
       distress_flag: false,
@@ -217,7 +221,8 @@ export function speakText(text, lang) {
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === 'en' ? 'en-IN' : lang === 'mr' ? 'mr-IN' : 'hi-IN';
+    const meta = LANG_MAP[lang];
+    u.lang = meta?.speechLang || 'hi-IN';
     u.rate = 0.96;
     window.speechSynthesis.speak(u);
   } catch {

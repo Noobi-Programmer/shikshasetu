@@ -206,12 +206,40 @@ export const FALLBACK_ESCALATIONS = [
   },
 ];
 
-export const LANG_LABELS = {
-  hi: 'Hindi',
-  hinglish: 'Hinglish',
-  en: 'English',
-  mr: 'Marathi',
-};
+export const INDIAN_LANGUAGES = [
+  { code: 'hi', name: 'Hindi', native: 'हिन्दी', speechLang: 'hi-IN', greeting: 'नमस्ते! मैं ShikshaSetu Public School के अकाउंट्स डेस्क से AI सहायक बोल रही हूँ; यह कॉल गुणवत्ता के लिए रिकॉर्ड हो रही है। क्या मैं {parent} जी से बात कर रही हूँ?' },
+  { code: 'hinglish', name: 'Hinglish', native: 'Hinglish', speechLang: 'hi-IN', greeting: 'Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Kya main {parent} ji se baat kar rahi hoon?' },
+  { code: 'en', name: 'English', native: 'English (India)', speechLang: 'en-IN', greeting: 'Hello, this is the AI fee assistant calling from ShikshaSetu Public School accounts desk; this call is recorded for quality. Am I speaking with {parent}?' },
+  { code: 'as', name: 'Assamese', native: 'অসমীয়া', speechLang: 'as-IN', greeting: 'নমস্কাৰ! মই ShikshaSetu Public School-ৰ একাউণ্টছ ডেস্কৰ পৰা AI সহায়ক কৈ আছো। এই কলটো মানদণ্ডৰ বাবে ৰেকৰ্ড কৰা হৈছে। মই {parent}-ৰ লগত কথা পাতি আছোনে?' },
+  { code: 'bn', name: 'Bengali', native: 'বাংলা', speechLang: 'bn-IN', greeting: 'নমস্কার! আমি ShikshaSetu Public School-এর অ্যাকাউন্টস ডেস্ক থেকে AI সহায়ক বলছি; গুণগত মানের জন্য এই কলটি রেকর্ড করা হচ্ছে। আমি কি {parent}-এর সাথে কথা বলছি?' },
+  { code: 'brx', name: 'Bodo', native: 'बड़ो', speechLang: 'hi-IN', greeting: 'खुलुमबाय! आं ShikshaSetu Public School नि एकाउन्टस डेस्कनिफ्राय AI हेफाजाबगिरि रायलायदों। आं {parent} जों रायलायदों नामा?' },
+  { code: 'doi', name: 'Dogri', native: 'डोगरी', speechLang: 'hi-IN', greeting: 'नमस्कार! मैं ShikshaSetu Public School दे अकाउंट्स डेस्क थमां AI सहायक बोला करदी हां। क्या मैं {parent} कन्नै गल्ल करा करदी हां?' },
+  { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', speechLang: 'gu-IN', greeting: 'નમસ્તે! હું ShikshaSetu Public School ના એકાઉન્ટ્સ ડેસ્ક પરથી AI સહાયક બોલી રહી છું; આ કૉલ ગુણવત્તા માટે રેકોર્ડ થાય છે. શું હું {parent} સાથે વાત કરી રહી છું?' },
+  { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', speechLang: 'kn-IN', greeting: 'ನಮಸ್ಕಾರ! ನಾನು ShikshaSetu Public School ಅಕೌಂಟ್ಸ್ ಡೆಸ್ಕ್‌ನಿಂದ AI ಸಹಾಯಕಿ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ; ಈ ಕರೆಯನ್ನು ಗುಣಮಟ್ಟಕ್ಕಾಗಿ ರೆಕಾರ್ಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ. ನಾನು {parent} ಅವರೊಂದಿಗೆ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆಯೇ?' },
+  { code: 'ks', name: 'Kashmiri', native: 'کٲشُر / कॉशुर', speechLang: 'hi-IN', greeting: 'आदाब! मैं ShikshaSetu Public School अकाउंट्स डेस्क से AI सहायक बोल रही हूँ। क्या मैं {parent} से बात कर रही हूँ?' },
+  { code: 'kok', name: 'Konkani', native: 'कोंकणी', speechLang: 'kok-IN', greeting: 'नमस्कार! हांव ShikshaSetu Public School च्या अकाउंट्स डेस्कावयल्यान AI सहाय्यक उलयतां। हांव {parent} हांचे कडेन उलयतां?' },
+  { code: 'mai', name: 'Maithili', native: 'मैथिली', speechLang: 'hi-IN', greeting: 'प्रणाम! हम ShikshaSetu Public School के अकाउंट्स डेस्क सँ AI सहायक बाजि रहल छी। की हम {parent} जी सँ बात कऽ रहल छी?' },
+  { code: 'ml', name: 'Malayalam', native: 'മലയാളം', speechLang: 'ml-IN', greeting: 'നമസ്കാരം! ഞാൻ ShikshaSetu Public School അക്കൗണ്ട്സ് ഡെസ്കിൽ നിന്നുള്ള AI അസിസ്റ്റന്റാണ്; ഈ കോൾ റെക്കോർഡ് ചെയ്യുന്നുണ്ട്. {parent} തന്നെയാണോ സംസാരിക്കുന്നത്?' },
+  { code: 'mni', name: 'Manipuri (Meitei)', native: 'মৈতৈলোন্', speechLang: 'bn-IN', greeting: 'খুরুমজরি! ঐ ShikshaSetu Public School গী একাউন্টস ডেস্কতগী AI এসিষ্টেন্টনি। ঐ {parent} গা ৱারী শানবরা?' },
+  { code: 'mr', name: 'Marathi', native: 'मराठी', speechLang: 'mr-IN', greeting: 'नमस्कार! मी ShikshaSetu Public School च्या अकाउंट्स डेस्कवरून AI सहाय्यक बोलत आहे; हा कॉल गुणवत्तेसाठी रेकॉर्ड केला जात आहे. मी {parent} यांच्याशी बोलत आहे का?' },
+  { code: 'ne', name: 'Nepali', native: 'नेपाली', speechLang: 'ne-NP', greeting: 'नमस्ते! म ShikshaSetu Public School को अकाउन्ट्स डेस्कबाट AI सहायक बोल्दै छु; यो कल गुणस्तरका लागि रेकर्ड हुँदैछ। के म {parent} सँग कुरा गर्दै छु?' },
+  { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ', speechLang: 'or-IN', greeting: 'ନମସ୍କାର! ମୁଁ ShikshaSetu Public School ଆକାଉଣ୍ଟ୍ସ ଡେସ୍କରୁ AI ସହାୟକ କହୁଛି; ଏହି କଲ୍ ରେକର୍ଡ କରାଯାଉଛି। ମୁଁ {parent} ଙ୍କ ସହ କଥା ହେଉଛି କି?' },
+  { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', speechLang: 'pa-IN', greeting: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ShikshaSetu Public School ਦੇ ਅਕਾਊਂਟਸ ਡੈਸਕ ਤੋਂ AI ਸਹਾਇਕ ਬੋਲ ਰਹੀ ਹਾਂ; ਇਹ ਕਾਲ ਰਿਕਾਰਡ ਹੋ ਰਹੀ ਹੈ। ਕੀ ਮੈਂ {parent} ਜੀ ਨਾਲ ਗੱਲ ਕਰ ਰਹੀ ਹਾਂ?' },
+  { code: 'sa', name: 'Sanskrit', native: 'संस्कृतम्', speechLang: 'sa-IN', greeting: 'नमस्ते! अहं ShikshaSetu Public School लेखाविभागात् AI सहायिका वदामि। किम् अहं {parent} महोदयेन सह वदामि?' },
+  { code: 'sat', name: 'Santali', native: 'ᱥᱟᱱᱛᱟᱲᱤ', speechLang: 'hi-IN', greeting: 'ᱡᱚᱦᱟᱨ! ᱤᱧ ShikshaSetu Public School ᱠᱷᱚᱱ AI ᱜᱚᱲᱚᱭᱤᱡ ᱤᱧ ᱨᱚᱲᱮᱫᱟ। ᱪᱮᱫ ᱤᱧ {parent} ᱥᱟᱶ ᱤᱧ ᱨᱚᱲᱮᱫᱟ?' },
+  { code: 'sd', name: 'Sindhi', native: 'سنڌي / सिन्धी', speechLang: 'hi-IN', greeting: 'नमस्ते! मान ShikshaSetu Public School जी अकाउंट्स डेस्क तां AI सहायक ग़ाल्हाई रही आहियां। छा मान {parent} सां ग़ाल्हाई रही आहियां?' },
+  { code: 'ta', name: 'Tamil', native: 'தமிழ்', speechLang: 'ta-IN', greeting: 'வணக்கம்! நான் ShikshaSetu Public School கணக்குத் துறையிலிருந்து AI உதவியாளர் பேசுகிறேன்; இந்த அழைப்பு பதிவு செய்யப்படுகிறது. நான் {parent} அவர்களுடன் பேசுகிறேனா?' },
+  { code: 'te', name: 'Telugu', native: 'తెలుగు', speechLang: 'te-IN', greeting: 'నమస్కారం! నేను ShikshaSetu Public School అకౌంట్స్ డెస్క్ నుండి AI అసిస్టెంట్‌ని మాట్లాడుతున్నాను; ఈ కాల్ రికార్డ్ చేయబడుతోంది. నేను {parent} గారితో మాట్లాడుతున్నానా?' },
+  { code: 'ur', name: 'Urdu', native: 'اردو', speechLang: 'ur-IN', greeting: 'آداب! میں ShikshaSetu Public School کے اکاؤنٹس ڈیسک سے AI اسسٹنٹ بول رہی ہوں؛ یہ کال ریکارڈ کی جا رہی ہے۔ کیا میری بات {parent} سے ہو رہی ہے؟' },
+];
+
+export const LANG_LABELS = Object.fromEntries(
+  INDIAN_LANGUAGES.map((l) => [l.code, l.name])
+);
+
+export const LANG_MAP = Object.fromEntries(
+  INDIAN_LANGUAGES.map((l) => [l.code, l])
+);
 
 export const WEEKLY_RECOVERY_TREND = [
   { day: 'Mon', manualClerk: 14500, feeSetuAI: 32000 },

@@ -18,7 +18,7 @@ import {
   Ban,
   AudioLines,
 } from 'lucide-react';
-import { QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
+import { INDIAN_LANGUAGES, LANG_MAP, QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
 import {
   checkCompliance,
   formatINR,
@@ -130,10 +130,8 @@ export default function VoiceSimulatorTab({
     if (!student) return;
     if (complianceResult && !complianceResult.allowed) return;
 
-    const rpvGreeting =
-      lang === 'en'
-        ? `Hello, this is the AI fee assistant calling from ${SCHOOL_INFO.name} accounts desk; this call is recorded for quality. Am I speaking with ${student.parent_name}?`
-        : `Namaste! Main ${SCHOOL_INFO.name} ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Kya main ${student.parent_name} ji se baat kar rahi hoon?`;
+    const meta = LANG_MAP[lang] || LANG_MAP.hi;
+    const rpvGreeting = meta.greeting.replace('{parent}', student.parent_name);
 
     setCallActive(true);
     setTurnNumber(1);
@@ -271,7 +269,7 @@ export default function VoiceSimulatorTab({
       return;
     }
     const rec = new SpeechRecognition();
-    rec.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
+    rec.lang = LANG_MAP[lang]?.speechLang || 'hi-IN';
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     rec.onstart = () => setIsListening(true);
@@ -365,11 +363,14 @@ export default function VoiceSimulatorTab({
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
+                className="max-w-[160px] rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
+                title="Select from all 22 Scheduled Indian Languages + Hinglish & English"
               >
-                <option value="hi" className="bg-slate-900">Hindi</option>
-                <option value="hinglish" className="bg-slate-900">Hinglish</option>
-                <option value="en" className="bg-slate-900">English</option>
+                {INDIAN_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+                    {l.name} — {l.native}
+                  </option>
+                ))}
               </select>
 
               <button
