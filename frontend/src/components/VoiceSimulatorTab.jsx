@@ -134,11 +134,11 @@ export default function VoiceSimulatorTab({
     const rpvGreeting = meta.greeting.replace('{parent}', student.parent_name);
 
     setCallActive(true);
-    setTurnNumber(1);
+    setTurnNumber(2);
     setMessages([{ role: 'ai', text: rpvGreeting, time: nowTime() }]);
     setTelemetry({
       intent: 'rpv_disclosure',
-      engine: backendOnline ? 'ready' : 'offline-demo',
+      engine: backendOnline ? 'live-api' : 'local-demo',
       ptp_date: null,
       distress_flag: false,
       split_offered: false,
@@ -314,8 +314,8 @@ export default function VoiceSimulatorTab({
       <div className="space-y-4 xl:col-span-7">
         {/* Executive Dark Call Stage */}
         <div className="overflow-hidden rounded-2xl bg-[#0B1120] p-5 text-white shadow-soft">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 ring-1 ring-teal-400/30">
                 {callActive ? (
                   <div className="flex h-5 items-center gap-0.5">
@@ -332,12 +332,12 @@ export default function VoiceSimulatorTab({
                 )}
               </div>
 
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={student.id}
                     onChange={(e) => onSelectStudent(e.target.value)}
-                    className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white outline-none focus:border-teal-400"
+                    className="max-w-[230px] truncate rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white outline-none focus:border-teal-400"
                   >
                     {students.map((s) => (
                       <option key={s.id} value={s.id} className="bg-slate-900 text-white">
@@ -347,23 +347,23 @@ export default function VoiceSimulatorTab({
                     ))}
                   </select>
                   {callActive && (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 tabular-nums">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 tabular-nums">
                       LIVE · {formatTimer(callSeconds)}
                     </span>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-slate-400">
+                <p className="mt-1.5 truncate text-xs text-slate-400">
                   {student.student_name} · {student.class_name} · Overdue{' '}
                   <span className="text-slate-200">{student.days_overdue} days</span>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
-                className="max-w-[180px] rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
+                className="w-[155px] truncate rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
                 title="Live Sarvam Voice (12) + WhatsApp/Text Beta (12)"
               >
                 <optgroup label="Live Sarvam Voice (12)" className="bg-slate-900 text-teal-300">
@@ -381,15 +381,10 @@ export default function VoiceSimulatorTab({
                   ))}
                 </optgroup>
               </select>
-              {LANG_MAP[lang] && !LANG_MAP[lang].sarvamVoiceNative && (
-                <span className="hidden xl:inline-flex rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[10px] font-medium text-amber-200">
-                  WhatsApp + Text Beta · Native voice rolling out
-                </span>
-              )}
 
               <button
                 onClick={() => setVoiceEnabled((v) => !v)}
-                className={`rounded-xl border p-2 transition ${
+                className={`shrink-0 rounded-xl border p-2 transition ${
                   voiceEnabled
                     ? 'border-teal-400/40 bg-teal-500/20 text-teal-300'
                     : 'border-white/15 bg-white/5 text-slate-400'
@@ -403,7 +398,7 @@ export default function VoiceSimulatorTab({
                 <button
                   onClick={startCall}
                   disabled={blocked}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2 text-xs font-bold text-[#042F2E] transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-500 px-4 py-2 text-xs font-bold text-[#042F2E] transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
                 >
                   <PhoneCall className="h-3.5 w-3.5" />
                   Start Call
@@ -411,7 +406,7 @@ export default function VoiceSimulatorTab({
               ) : (
                 <button
                   onClick={endCall}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-600"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-600"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
                   End
@@ -419,6 +414,12 @@ export default function VoiceSimulatorTab({
               )}
             </div>
           </div>
+
+          {LANG_MAP[lang] && !LANG_MAP[lang].sarvamVoiceNative && (
+            <div className="mt-3 inline-flex items-center rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[10px] font-medium text-amber-200">
+              WhatsApp + Text Beta · Native voice rolling out
+            </div>
+          )}
 
           {blocked && (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
