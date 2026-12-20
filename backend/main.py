@@ -666,7 +666,7 @@ def analytics() -> dict[str, Any]:
     calls_count = conn.execute("SELECT COUNT(*) FROM call_logs").fetchone()[0]
     payments_count = conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0]
     ptp_committed = conn.execute(
-        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status IN ('ptp_scheduled', 'pending')"
+        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE kind = 'full' AND status IN ('ptp_scheduled', 'pending')"
     ).fetchone()[0]
     verifying_utr = conn.execute(
         "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verifying_utr'"

@@ -137,7 +137,7 @@ def _fallback_turn(
                 f"I am pausing all reminders right now; Principal ma'am will reach out personally{split_hint}"
             )
         else:
-            split_hint = ", aur aap chahein toh fees do hisson mein de sakti hain." if eligible_split else "."
+            split_hint = ", aur aap chahein toh fees do hisson mein de sakte hain." if eligible_split else "."
             reply = (
                 f"{fname} ji, yeh sunkar bahut dukh hua—parivar sabse pehle hai. "
                 f"Main abhi saare reminders rok rahi hoon; Principal ma'am khud aapse baat kar lengi{split_hint}"

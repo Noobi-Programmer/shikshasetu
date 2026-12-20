@@ -192,7 +192,7 @@
       "id": "CALL-SEED-003",
       "student_id": "STU-005",
       "parent_utterance": "Haan Sunita bol rahi hoon. Abhi hospital mein kharcha ho gaya hai, thoda samay chahiye.",
-      "ai_reply": "Sunita ji, yeh sunkar bahut dukh hua—parivar sabse pehle hai. Main abhi saare reminders rok rahi hoon; Principal ma'am khud aapse baat kar lengi, aur aap chahein toh fees do hisson mein de sakti hain.",
+      "ai_reply": "Sunita ji, yeh sunkar bahut dukh hua—parivar sabse pehle hai. Main abhi saare reminders rok rahi hoon; Principal ma'am khud aapse baat kar lengi, aur aap chahein toh fees do hisson mein de sakte hain.",
       "intent": "distress",
       "ptp_date": null,
       "utr_number": null,
