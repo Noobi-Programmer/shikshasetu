@@ -31,8 +31,10 @@ import {
   checkCompliance,
   formatINR,
   offlineVoiceFallback,
+  playVoiceReply,
   sendVoiceTurn,
-  speakText,
+  stopActiveAudio,
+  synthesizeTts,
 } from '../services/api';
 
 export default function VoiceSimulatorTab({
@@ -58,6 +60,7 @@ export default function VoiceSimulatorTab({
   const [whatsappItems, setWhatsappItems] = useState([]);
   const [paidSimulated, setPaidSimulated] = useState(false);
   const [complianceResult, setComplianceResult] = useState(null);
+  const [audioSource, setAudioSource] = useState(null);
 
   const recognitionRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -154,7 +157,24 @@ export default function VoiceSimulatorTab({
       escalate_to_principal: false,
     });
     setWhatsappItems([]);
-    if (voiceEnabled) speakText(rpvGreeting, lang);
+    if (voiceEnabled) {
+      if (backendOnline) {
+        synthesizeTts({ text: rpvGreeting, language: lang })
+          .then((tts) => {
+            const src = playVoiceReply(tts?.audio_base64, rpvGreeting, lang, tts?.audio_mime);
+            setAudioSource(src);
+          })
+          .catch(() => {
+            const src = playVoiceReply(null, rpvGreeting, lang);
+            setAudioSource(src);
+          });
+      } else {
+        const src = playVoiceReply(null, rpvGreeting, lang);
+        setAudioSource(src);
+      }
+    } else {
+      setAudioSource('muted');
+    }
   };
 
   const endCall = () => {
@@ -167,9 +187,7 @@ export default function VoiceSimulatorTab({
         // ignore
       }
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopActiveAudio();
   };
 
   const handleParentMessage = async (rawText) => {
@@ -202,7 +220,12 @@ export default function VoiceSimulatorTab({
     setMessages((prev) => [...prev, { role: 'ai', text: replyText, time: nowTime() }]);
     setTelemetry(res);
 
-    if (voiceEnabled) speakText(replyText, lang);
+    if (voiceEnabled) {
+      const src = playVoiceReply(res.audio_base64, replyText, lang, res.audio_mime);
+      setAudioSource(src);
+    } else {
+      setAudioSource('muted');
+    }
 
     const newWA = [];
     if (res.send_upi_link) {
@@ -446,9 +469,26 @@ export default function VoiceSimulatorTab({
               Conversation Transcript{' '}
               <span className="ml-1 font-normal text-slate-400">· Turn {turnNumber}</span>
             </span>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              {telemetry?.engine || (backendOnline ? 'API Connected' : 'Smart Demo')}
-            </span>
+            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              <span>{telemetry?.engine || (backendOnline ? 'API Connected' : 'Smart Demo')}</span>
+              {audioSource && audioSource !== 'muted' && (
+                <span
+                  className={`rounded-full px-2 py-0.5 normal-case tracking-normal ${
+                    audioSource === 'sarvam'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : audioSource === 'no-voice'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {audioSource === 'sarvam'
+                    ? 'Audio: Sarvam'
+                    : audioSource === 'no-voice'
+                    ? `No local ${LANG_MAP[lang]?.name || lang} voice`
+                    : 'Audio: Browser Fallback'}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="h-[290px] space-y-3.5 overflow-y-auto bg-[#FAFAFB] p-5">

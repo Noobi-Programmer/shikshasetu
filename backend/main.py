@@ -3,6 +3,7 @@ import io
 import json
 import os
 from collections import Counter
+from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import load_dotenv
@@ -20,9 +21,14 @@ from db import (
     rows_to_dicts,
     save_policy,
 )
-from voice_engine import analyze_turn, build_upi_link, check_calling_window
+from voice_engine import analyze_turn, build_upi_link, check_calling_window, synthesize_sarvam_tts
 
-load_dotenv()
+_ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
+_BACKEND_ENV = Path(__file__).resolve().parent / ".env"
+if _ROOT_ENV.exists():
+    load_dotenv(_ROOT_ENV)
+if _BACKEND_ENV.exists():
+    load_dotenv(_BACKEND_ENV, override=True)
 
 app = FastAPI(title="FeeSetu API", version="1.0.0")
 
@@ -40,6 +46,11 @@ class VoiceTurnRequest(BaseModel):
     utterance: str
     language: str | None = None
     turn_number: int = 1
+
+
+class TtsRequest(BaseModel):
+    text: str
+    language: str = "hi"
 
 
 class CallLogCreateRequest(BaseModel):
@@ -751,6 +762,15 @@ async def voice_turn(payload: VoiceTurnRequest) -> dict[str, Any]:
         **result,
         **effects,
     }
+
+
+@app.post("/api/tts")
+async def tts_endpoint(payload: TtsRequest) -> dict[str, Any]:
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="text is required")
+    res = await synthesize_sarvam_tts(text, payload.language)
+    return {"ok": True, **res}
 
 
 @app.post("/api/demo/reset")

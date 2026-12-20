@@ -70,7 +70,14 @@ export async function sendVoiceTurn({ student_id, utterance, language, turn_numb
       language,
       turn_number,
     }),
-  }, 5000);
+  }, 15000);
+}
+
+export async function synthesizeTts({ text, language }) {
+  return fetchJson('/api/tts', {
+    method: 'POST',
+    body: JSON.stringify({ text, language }),
+  }, 12000);
 }
 
 export async function recordCallLog(payload) {
@@ -268,15 +275,103 @@ export function offlineVoiceFallback(student, utterance, language, turnNumber = 
   };
 }
 
+let activeAudioInstance = null;
+
+const SPEECH_LOCALE_MAP = {
+  hi: 'hi-IN',
+  hinglish: 'hi-IN',
+  en: 'en-IN',
+  bn: 'bn-IN',
+  gu: 'gu-IN',
+  kn: 'kn-IN',
+  ml: 'ml-IN',
+  mr: 'mr-IN',
+  or: 'or-IN',
+  pa: 'pa-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  as: 'as-IN',
+  ne: 'ne-NP',
+  ur: 'ur-IN',
+};
+
+export function formatForSpeech(text) {
+  if (!text) return '';
+  return String(text).replace(/\b\d{6,18}\b/g, (match, offset, full) => {
+    const before = full.slice(Math.max(0, offset - 6), offset);
+    const after = full.slice(offset + match.length, offset + match.length + 2);
+    if ((before.endsWith('-') || after.startsWith('-')) && (match.length === 2 || match.length === 4)) {
+      return match;
+    }
+    if (/(?:₹|Rs\.?)\s*$/i.test(before)) {
+      return match;
+    }
+    return match.split('').join(', ');
+  });
+}
+
+export function stopActiveAudio() {
+  if (activeAudioInstance) {
+    try {
+      activeAudioInstance.pause();
+      activeAudioInstance.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeAudioInstance = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function speakText(text, lang) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return 'no-voice';
+  const targetLocale = SPEECH_LOCALE_MAP[(lang || 'hi').toLowerCase()] || 'hi-IN';
+  const prefix = targetLocale.split('-')[0].toLowerCase();
   try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const exactMatch = voices.find((v) => v.lang && v.lang.toLowerCase() === targetLocale.toLowerCase());
+    const prefixMatch = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+    const chosen = exactMatch || prefixMatch;
+
+    if (!chosen && prefix !== 'en') {
+      console.warn(`[TTS] No local browser voice installed for locale '${targetLocale}'. Skipping speech to avoid wrong-language gibberish.`);
+      return 'no-voice';
+    }
+
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === 'en' ? 'en-IN' : lang === 'mr' ? 'mr-IN' : 'hi-IN';
+    const u = new SpeechSynthesisUtterance(formatForSpeech(text));
+    u.lang = targetLocale;
+    if (chosen) u.voice = chosen;
     u.rate = 0.96;
     window.speechSynthesis.speak(u);
-  } catch {
-    // ignore
+    return 'browser-fallback';
+  } catch (err) {
+    console.warn('[TTS] speechSynthesis failed:', err);
+    return 'no-voice';
   }
+}
+
+export function playVoiceReply(audioBase64, fallbackText, lang, audioMime = 'audio/wav') {
+  stopActiveAudio();
+  if (audioBase64) {
+    try {
+      const mime = audioMime || 'audio/wav';
+      const audio = new Audio(`data:${mime};base64,${audioBase64}`);
+      activeAudioInstance = audio;
+      audio.play().catch((err) => {
+        console.warn('[TTS] Sarvam audio playback failed, falling back to browser TTS:', err);
+        speakText(fallbackText, lang);
+      });
+      return 'sarvam';
+    } catch (err) {
+      console.warn('[TTS] Audio construction failed:', err);
+    }
+  }
+  return speakText(fallbackText, lang);
 }

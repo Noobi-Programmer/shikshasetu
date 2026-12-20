@@ -2,10 +2,19 @@ import json
 import os
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
 
 import httpx
+from dotenv import load_dotenv
+
+_ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
+_BACKEND_ENV = Path(__file__).resolve().parent / ".env"
+if _ROOT_ENV.exists():
+    load_dotenv(_ROOT_ENV)
+if _BACKEND_ENV.exists():
+    load_dotenv(_BACKEND_ENV, override=True)
 
 ALLOWED_INTENTS = {
     "rpv_disclosure",
@@ -46,8 +55,26 @@ def build_upi_link(student_name: str, amount: int) -> str:
 
 
 def extract_utr(text: str) -> str | None:
-    match = re.search(r"\b\d{10,16}\b", text)
+    match = re.search(r"\b\d{8,18}\b", text)
     return match.group(0) if match else None
+
+
+def format_for_tts(text: str) -> str:
+    """Expand 6-18 digit runs (like UTRs) into comma-space separated digits for TTS.
+    Leaves currency values (preceded by ₹ / Rs) and ISO dates (YYYY-MM-DD) untouched.
+    """
+    def _replace(match: re.Match[str]) -> str:
+        start, end = match.span()
+        before = text[max(0, start - 6):start]
+        after = text[end:end + 2]
+        # Skip ISO dates like 2026-12-20
+        if (before.endswith("-") or after.startswith("-")) and len(match.group(0)) in {2, 4}:
+            return match.group(0)
+        if re.search(r"(?:₹|Rs\.?)\s*$", before, flags=re.IGNORECASE):
+            return match.group(0)
+        return ", ".join(match.group(0))
+
+    return re.sub(r"\b\d{6,18}\b", _replace, text)
 
 
 def _next_friday_iso() -> str:
@@ -359,27 +386,83 @@ SARVAM_LOCALE_MAP: dict[str, str] = {
 }
 
 
-async def _try_sarvam_tts(text: str, language: str) -> str | None:
+async def synthesize_sarvam_tts(text: str, language: str) -> dict[str, Any]:
+    formatted_text = format_for_tts(text)
     api_key = os.getenv("SARVAM_API_KEY", "").strip()
     if not api_key:
-        return None
+        print("[Sarvam TTS] SARVAM_API_KEY not set — falling back to browser TTS")
+        return {
+            "audio_base64": None,
+            "audio_mime": None,
+            "tts_engine": "browser-fallback",
+            "formatted_text": formatted_text,
+            "error": "SARVAM_API_KEY not configured",
+        }
     target_lang = SARVAM_LOCALE_MAP.get(language.lower().strip())
     if not target_lang:
-        # Non-Sarvam scheduled language: skip HTTP call to avoid HTTP 400
-        return None
+        print(f"[Sarvam TTS] Non-Sarvam language '{language}' — skipping HTTP call")
+        return {
+            "audio_base64": None,
+            "audio_mime": None,
+            "tts_engine": "browser-fallback",
+            "formatted_text": formatted_text,
+            "error": f"Language '{language}' not supported by Sarvam Bulbul",
+        }
+    payload = {
+        "inputs": [formatted_text],
+        "target_language_code": target_lang,
+        "speaker": "anushka",
+        "model": "bulbul:v2",
+        "enable_preprocessing": True,
+    }
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             res = await client.post(
                 "https://api.sarvam.ai/text-to-speech",
                 headers={"api-subscription-key": api_key, "Content-Type": "application/json"},
-                json={"inputs": [text], "target_language_code": target_lang, "model": "bulbul:v2"},
+                json=payload,
             )
             if res.status_code != 200:
-                return None
-            audios = res.json().get("audios") or []
-            return audios[0] if audios else None
-    except Exception:
-        return None
+                print(f"[Sarvam TTS] HTTP {res.status_code} ({target_lang}): {res.text[:500]}")
+                return {
+                    "audio_base64": None,
+                    "audio_mime": None,
+                    "tts_engine": "browser-fallback",
+                    "formatted_text": formatted_text,
+                    "error": f"HTTP {res.status_code}: {res.text[:200]}",
+                }
+            data = res.json()
+            audios = data.get("audios") or []
+            if not audios:
+                print(f"[Sarvam TTS] Empty audios array ({target_lang}): {data}")
+                return {
+                    "audio_base64": None,
+                    "audio_mime": None,
+                    "tts_engine": "browser-fallback",
+                    "formatted_text": formatted_text,
+                    "error": "Empty audio response from Sarvam",
+                }
+            return {
+                "audio_base64": audios[0],
+                "audio_mime": "audio/wav",
+                "tts_engine": "sarvam",
+                "formatted_text": formatted_text,
+                "error": None,
+            }
+    except Exception as exc:
+        print(f"[Sarvam TTS] Exception ({target_lang}): {exc!r}")
+        return {
+            "audio_base64": None,
+            "audio_mime": None,
+            "tts_engine": "browser-fallback",
+            "formatted_text": formatted_text,
+            "error": str(exc),
+        }
+
+
+async def _try_sarvam_tts(text: str, language: str) -> str | None:
+    res = await synthesize_sarvam_tts(text, language)
+    return res["audio_base64"]
 
 
 async def analyze_turn(
@@ -406,5 +489,8 @@ async def analyze_turn(
         result = _fallback_turn(
             parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate, active_policy
         )
-    result["audio_base64"] = await _try_sarvam_tts(result["reply_text"], language)
+    tts = await synthesize_sarvam_tts(result["reply_text"], language)
+    result["audio_base64"] = tts["audio_base64"]
+    result["audio_mime"] = tts["audio_mime"]
+    result["tts_engine"] = tts["tts_engine"]
     return result
