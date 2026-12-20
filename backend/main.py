@@ -1,14 +1,16 @@
+import csv
+import io
 import os
 from collections import Counter
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from db import get_conn, init_db, new_id, reset_db, rows_to_dicts
-from voice_engine import analyze_turn, check_calling_window
+from voice_engine import analyze_turn, build_upi_link, check_calling_window
 
 load_dotenv()
 
@@ -42,6 +44,27 @@ class CallLogCreateRequest(BaseModel):
     send_upi_link: bool = False
     escalate_to_principal: bool = False
     engine: str = "fallback"
+
+
+class EscalationUpdateRequest(BaseModel):
+    status: Literal["open", "resolved"]
+    resolution_note: str | None = None
+
+
+class PaymentUpdateRequest(BaseModel):
+    status: Literal["pending", "verifying_utr", "ptp_scheduled", "scheduled", "paid"]
+    utr_number: str | None = None
+
+
+class WhatsAppUpiRequest(BaseModel):
+    student_id: str
+    amount: int | None = Field(default=None, gt=0)
+    lang: Literal["hi", "hinglish", "en"] | None = None
+    utr_request: bool = False
+
+
+class CsvImportRequest(BaseModel):
+    csv_text: str
 
 
 @app.on_event("startup")
@@ -157,6 +180,13 @@ def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest,
             (pid, payload.student_id, int(student["due"]), payload.ptp_date),
         )
         payment_ids.append(pid)
+    elif payload.send_upi_link:
+        pid = new_id("PAY")
+        conn.execute(
+            "INSERT INTO payments (id, student_id, amount, kind, status, due_date) VALUES (?, ?, ?, 'full', 'pending', ?)",
+            (pid, payload.student_id, int(student["due"]), payload.ptp_date),
+        )
+        payment_ids.append(pid)
 
     return {"call_log_id": call_id, "escalation_id": escalation_id, "payment_ids": payment_ids, "new_status": new_status}
 
@@ -257,6 +287,262 @@ def list_escalations() -> dict[str, Any]:
     return {"ok": True, "escalations": rows_to_dicts(rows)}
 
 
+@app.patch("/api/escalations/{escalation_id}")
+def update_escalation(escalation_id: str, payload: EscalationUpdateRequest) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        existing = conn.execute(
+            "SELECT * FROM escalations WHERE id = ?", (escalation_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Escalation not found")
+
+        summary = existing["summary"]
+        if payload.resolution_note:
+            note = payload.resolution_note.strip()
+            if note and note not in summary:
+                summary = f"{summary} • Resolution: {note}"
+
+        conn.execute(
+            """
+            UPDATE escalations
+            SET status = ?, summary = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (payload.status, summary, escalation_id),
+        )
+        conn.commit()
+        row = conn.execute(
+            """
+            SELECT e.*, s.student_name, s.parent_name, s.class_name, s.phone, s.due
+            FROM escalations e
+            JOIN students s ON s.id = e.student_id
+            WHERE e.id = ?
+            """,
+            (escalation_id,),
+        ).fetchone()
+        return {"ok": True, "escalation": dict(row)}
+    finally:
+        conn.close()
+
+
+@app.get("/api/payments")
+def list_payments(status: str | None = Query(None)) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        if status:
+            rows = conn.execute(
+                """
+                SELECT p.*, s.student_name, s.parent_name, s.class_name
+                FROM payments p
+                JOIN students s ON s.id = p.student_id
+                WHERE p.status = ?
+                ORDER BY p.created_at DESC, p.rowid DESC
+                """,
+                (status,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT p.*, s.student_name, s.parent_name, s.class_name
+                FROM payments p
+                JOIN students s ON s.id = p.student_id
+                ORDER BY p.created_at DESC, p.rowid DESC
+                """
+            ).fetchall()
+        return {"ok": True, "payments": rows_to_dicts(rows)}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/payments/{payment_id}")
+def update_payment(payment_id: str, payload: PaymentUpdateRequest) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        existing = conn.execute(
+            "SELECT * FROM payments WHERE id = ?", (payment_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Payment not found")
+
+        conn.execute(
+            """
+            UPDATE payments
+            SET status = ?, utr_number = COALESCE(?, utr_number)
+            WHERE id = ?
+            """,
+            (payload.status, payload.utr_number, payment_id),
+        )
+        if payload.status == "paid":
+            unpaid = conn.execute(
+                "SELECT COUNT(*) FROM payments WHERE student_id = ? AND status != 'paid'",
+                (existing["student_id"],),
+            ).fetchone()[0]
+            if unpaid == 0:
+                conn.execute(
+                    "UPDATE students SET status = 'paid' WHERE id = ?",
+                    (existing["student_id"],),
+                )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM payments WHERE id = ?", (payment_id,)
+        ).fetchone()
+        return {"ok": True, "payment": dict(updated)}
+    finally:
+        conn.close()
+
+
+@app.post("/api/integrations/whatsapp-upi")
+def send_whatsapp_upi(payload: WhatsAppUpiRequest) -> dict[str, Any]:
+    conn = get_conn()
+    try:
+        student = conn.execute(
+            "SELECT * FROM students WHERE id = ?", (payload.student_id,)
+        ).fetchone()
+        if not student:
+            raise HTTPException(status_code=404, detail="Student not found")
+    finally:
+        conn.close()
+
+    amount = int(payload.amount if payload.amount is not None else student["due"])
+    lang = payload.lang or student["lang"]
+    upi_link = build_upi_link(student["student_name"], amount)
+
+    if payload.utr_request:
+        if lang == "en":
+            preview = (
+                f"Hello {student['parent_name']} ji, to verify the ₹{amount:,} fee payment "
+                f"for {student['student_name']} ({student['class_name']}), please reply with "
+                "your 12-digit UTR number or screenshot."
+            )
+        else:
+            preview = (
+                f"Namaste {student['parent_name']} ji, {student['student_name']} "
+                f"({student['class_name']}) ki ₹{amount:,} payment verify karne ke liye "
+                "kripya 12-digit UTR number ya screenshot yahan reply karein."
+            )
+    elif lang == "en":
+        preview = (
+            f"Hello {student['parent_name']} ji, here is the secure UPI link for "
+            f"{student['student_name']}'s school fee of ₹{amount:,}: {upi_link} "
+            "(Reply STOP for WhatsApp-only reminders.)"
+        )
+    else:
+        preview = (
+            f"Namaste {student['parent_name']} ji, {student['student_name']} "
+            f"({student['class_name']}) ki ₹{amount:,} school fee ke liye surakshit UPI link: "
+            f"{upi_link} (Call band karne ke liye STOP reply karein.)"
+        )
+
+    return {
+        "ok": True,
+        "message_id": new_id("WA"),
+        "to_phone": student["phone"],
+        "lang": lang,
+        "template_type": "meta_utility_neutral",
+        "upi_link": upi_link,
+        "message_preview": preview,
+    }
+
+
+def _risk_for_days(days_overdue: int) -> str:
+    if days_overdue >= 31:
+        return "escalate"
+    if days_overdue >= 8:
+        return "negotiate"
+    return "gentle"
+
+
+@app.post("/api/students/import-csv")
+def import_students_csv(payload: CsvImportRequest) -> dict[str, Any]:
+    text = payload.csv_text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="csv_text is empty")
+
+    reader = csv.DictReader(io.StringIO(text))
+    required = {"student_name", "class_name", "parent_name", "phone", "due", "days_overdue"}
+    if not reader.fieldnames or not required.issubset({f.strip() for f in reader.fieldnames}):
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV must include columns: {', '.join(sorted(required))}",
+        )
+
+    imported: list[str] = []
+    skipped = 0
+    conn = get_conn()
+    try:
+        for row in reader:
+            name = (row.get("student_name") or "").strip()
+            if not name:
+                skipped += 1
+                continue
+            try:
+                due = int(float((row.get("due") or "0").strip()))
+                days = int(float((row.get("days_overdue") or "0").strip()))
+            except ValueError:
+                skipped += 1
+                continue
+            if due <= 0:
+                skipped += 1
+                continue
+
+            student_id = (row.get("id") or "").strip() or new_id("STU")
+            lang = (row.get("lang") or "hinglish").strip().lower()
+            if lang not in {"hi", "hinglish", "en"}:
+                lang = "hinglish"
+            risk = (row.get("risk") or _risk_for_days(days)).strip().lower()
+            if risk not in {"gentle", "negotiate", "escalate"}:
+                risk = _risk_for_days(days)
+            opt_out = 1 if (row.get("opt_out") or "").strip().lower() in {"1", "true", "yes"} else 0
+            consent = 0 if (row.get("consent_given") or "1").strip().lower() in {"0", "false", "no"} else 1
+            past_rate_raw = (row.get("past_on_time_rate") or "0.80").strip()
+            try:
+                past_rate = max(0.0, min(1.0, float(past_rate_raw)))
+            except ValueError:
+                past_rate = 0.80
+
+            conn.execute(
+                """
+                INSERT INTO students
+                (id, student_name, class_name, parent_name, phone, due, days_overdue,
+                 lang, risk, status, opt_out, consent_given, past_on_time_rate)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    student_name = excluded.student_name,
+                    class_name = excluded.class_name,
+                    parent_name = excluded.parent_name,
+                    phone = excluded.phone,
+                    due = excluded.due,
+                    days_overdue = excluded.days_overdue,
+                    lang = excluded.lang,
+                    risk = excluded.risk,
+                    opt_out = excluded.opt_out,
+                    consent_given = excluded.consent_given,
+                    past_on_time_rate = excluded.past_on_time_rate
+                """,
+                (
+                    student_id,
+                    name,
+                    (row.get("class_name") or "").strip(),
+                    (row.get("parent_name") or "").strip(),
+                    (row.get("phone") or "").strip(),
+                    due,
+                    days,
+                    lang,
+                    risk,
+                    opt_out,
+                    consent,
+                    past_rate,
+                ),
+            )
+            imported.append(student_id)
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"ok": True, "imported_count": len(imported), "skipped": skipped, "student_ids": imported}
+
+
 @app.get("/api/analytics")
 def analytics() -> dict[str, Any]:
     conn = get_conn()
@@ -267,6 +553,12 @@ def analytics() -> dict[str, Any]:
     ptp_committed = conn.execute(
         "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status IN ('ptp_scheduled', 'pending')"
     ).fetchone()[0]
+    verifying_utr = conn.execute(
+        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'verifying_utr'"
+    ).fetchone()[0]
+    paid_total = conn.execute(
+        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'paid'"
+    ).fetchone()[0]
     conn.close()
 
     return {
@@ -274,6 +566,8 @@ def analytics() -> dict[str, Any]:
         "total_students": len(students),
         "total_due": sum(int(s["due"]) for s in students),
         "ptp_committed": int(ptp_committed),
+        "verifying_utr": int(verifying_utr),
+        "paid_total": int(paid_total),
         "open_escalations": int(open_esc),
         "calls_count": int(calls_count),
         "payments_count": int(payments_count),
