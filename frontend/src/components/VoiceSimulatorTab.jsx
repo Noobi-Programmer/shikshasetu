@@ -17,6 +17,14 @@ import {
   CheckCircle2,
   Ban,
   AudioLines,
+  ArrowLeft,
+  BadgeCheck,
+  Phone,
+  MoreVertical,
+  ExternalLink,
+  Smile,
+  Paperclip,
+  Camera,
 } from 'lucide-react';
 import { INDIAN_LANGUAGES, LANG_MAP, QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
 import {
@@ -287,15 +295,22 @@ export default function VoiceSimulatorTab({
   const simulatePayment = (amount, isSplit = false) => {
     setPaidSimulated(true);
     const ref = `UPI${Math.floor(435500000000 + Math.random() * 99999999)}`;
+    const t = nowTime();
     setWhatsappItems((prev) => [
       ...prev,
       {
-        id: `wa-paid-${Date.now()}`,
+        id: `wa-parent-paid-${Date.now()}`,
+        type: 'parent_paid',
+        text: isSplit ? `Paid ${formatINR(amount)} (50% split) via UPI` : `Paid ${formatINR(amount)} via UPI`,
+        time: t,
+      },
+      {
+        id: `wa-paid-${Date.now() + 1}`,
         type: 'receipt',
         amount,
         ref,
         isSplit,
-        time: nowTime(),
+        time: t,
       },
     ]);
     onOfflineUpdate(
@@ -622,151 +637,210 @@ export default function VoiceSimulatorTab({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 bg-[#075E54] px-4 py-3 text-white">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-300 text-xs font-bold text-[#042F2E]">
-              SS
+          {/* Authentic WhatsApp Business Header */}
+          <div className="flex items-center gap-2 bg-[#075E54] px-2.5 py-2.5 text-white">
+            <ArrowLeft className="h-4 w-4 shrink-0 text-white/90" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-300 text-[11px] font-extrabold text-[#042F2E]">
+              SVM
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold">{SCHOOL_INFO.name}</p>
-              <p className="text-[10px] text-emerald-100/90">Verified Utility Account</p>
+              <div className="flex items-center gap-1">
+                <p className="truncate text-xs font-bold leading-tight">{SCHOOL_INFO.name}</p>
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              </div>
+              <p className={`text-[10px] leading-tight ${isThinking ? 'font-medium text-emerald-300' : 'text-emerald-100/85'}`}>
+                {isThinking ? 'typing...' : 'Official Business Account'}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5 pr-1 text-white/90">
+              <Phone className="h-3.5 w-3.5" />
+              <MoreVertical className="h-4 w-4" />
             </div>
           </div>
 
-          <div className="h-[520px] space-y-2.5 overflow-y-auto rounded-b-[2rem] bg-[#EAE4DC] p-3.5">
+          {/* WhatsApp Doodle Wallpaper Scrollable Canvas */}
+          <div className="wa-wallpaper h-[455px] flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3">
+            <div className="flex flex-col items-center gap-1.5 pb-1">
+              <span className="rounded-md bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-sm">
+                TODAY
+              </span>
+              <span className="max-w-[92%] rounded-lg bg-[#FFF7D6]/95 px-3 py-1.5 text-center text-[10px] leading-snug text-[#54656F] shadow-sm">
+                Official school accounts channel · Messages are end-to-end encrypted.
+              </span>
+            </div>
+
             {whatsappItems.length === 0 ? (
-              <div className="mt-28 rounded-xl bg-white/95 p-4 text-center shadow-sm">
-                <p className="text-xs font-semibold text-slate-800">
-                  Parent WhatsApp Preview
-                </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                  UPI payment links, 50/50 split cards, and receipt confirmations appear here live during the call.
-                </p>
+              <div className="pt-16 text-center">
+                <span className="inline-block rounded-lg bg-white/85 px-3 py-1.5 text-[10px] text-slate-500 shadow-sm">
+                  Waiting for call actions (UPI links, splits &amp; receipts arrive here live)
+                </span>
               </div>
             ) : (
-              whatsappItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="max-w-[92%] rounded-xl rounded-tl-sm bg-white p-3 text-xs text-slate-800 shadow-sm"
-                >
-                  {item.type === 'info' && (
-                    <>
-                      <p className="font-bold text-[#075E54]">{item.title}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.body}</p>
-                    </>
-                  )}
+              whatsappItems.map((item) =>
+                item.type === 'parent_paid' ? (
+                  <div key={item.id} className="flex justify-end pr-1.5">
+                    <div className="wa-tail-out max-w-[85%] rounded-lg rounded-tr-none bg-[#D9FDD3] px-3 py-2 text-xs text-slate-900 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
+                      <p className="font-medium">{item.text}</p>
+                      <div className="mt-0.5 flex items-center justify-end gap-0.5 text-[9px] text-slate-500">
+                        <span>{item.time}</span>
+                        <CheckCheck className="h-3 w-3 text-[#53BDEB]" />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={item.id} className="pl-1.5">
+                    <div
+                      className={`wa-tail-in max-w-[92%] rounded-lg rounded-tl-none bg-white text-xs text-slate-800 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
+                        item.type === 'upi' ? 'overflow-hidden' : 'p-2.5'
+                      }`}
+                    >
+                      {item.type === 'info' && (
+                        <>
+                          <p className="font-bold text-[#075E54]">{item.title}</p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.body}</p>
+                        </>
+                      )}
 
-                  {item.type === 'upi' && (
-                    <div className="space-y-2">
-                      <p className="font-bold text-slate-900">
-                        Fee Link · {student.student_name}
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Due:{' '}
-                        <span className="font-mono font-bold text-slate-900">
-                          {formatINR(item.amount)}
-                        </span>
-                        <br />
-                        VPA: <span className="font-mono text-[10px]">{SCHOOL_INFO.upi_vpa}</span>
-                      </p>
-                      {!paidSimulated ? (
-                        <div className="space-y-1.5 pt-1">
-                          <button
-                            onClick={() => simulatePayment(item.amount, false)}
-                            className="flex w-full items-center justify-center gap-1 rounded-lg bg-[#008069] py-2 text-[11px] font-bold text-white transition hover:bg-[#016a57]"
-                          >
-                            <IndianRupee className="h-3.5 w-3.5" />
-                            Pay {formatINR(item.amount)} via UPI
-                          </button>
-                          {item.splitOffered && (
-                            <button
-                              onClick={() => simulatePayment(item.half, true)}
-                              className="flex w-full items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50 py-1.5 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-100"
-                            >
-                              Pay 50% ({formatINR(item.half)}) · 0% Interest
-                            </button>
+                      {item.type === 'upi' && (
+                        <div>
+                          <div className="space-y-1.5 p-2.5">
+                            <p className="font-bold text-slate-900">
+                              Fee Link · {student.student_name}
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              Due:{' '}
+                              <span className="font-mono font-bold text-slate-900">
+                                {formatINR(item.amount)}
+                              </span>
+                              <br />
+                              VPA: <span className="font-mono text-[10px]">{SCHOOL_INFO.upi_vpa}</span>
+                            </p>
+                            <div className="flex items-center justify-end gap-0.5 text-[9px] text-slate-400">
+                              <span>{item.time}</span>
+                              <CheckCheck className="h-3 w-3 text-[#53BDEB]" />
+                            </div>
+                          </div>
+                          {!paidSimulated ? (
+                            <div>
+                              <button
+                                onClick={() => simulatePayment(item.amount, false)}
+                                className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 py-2 text-xs font-semibold text-[#00A884] transition hover:bg-teal-50/60"
+                              >
+                                <IndianRupee className="h-3.5 w-3.5" />
+                                Pay {formatINR(item.amount)} via UPI
+                                <ExternalLink className="h-3 w-3 opacity-75" />
+                              </button>
+                              {item.splitOffered && (
+                                <button
+                                  onClick={() => simulatePayment(item.half, true)}
+                                  className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 py-2 text-xs font-semibold text-[#00A884] transition hover:bg-teal-50/60"
+                                >
+                                  Pay 50% ({formatINR(item.half)}) · 0% Interest
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-1 border-t border-slate-100 bg-emerald-50/70 py-2 text-[11px] font-semibold text-emerald-700">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Payment settled
+                            </div>
                           )}
                         </div>
-                      ) : (
-                        <div className="flex items-center gap-1 rounded-lg bg-emerald-50 p-2 text-[11px] font-semibold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Payment settled
+                      )}
+
+                      {item.type === 'utr' && (
+                        <div className="space-y-1">
+                          <p className="font-bold text-sky-700">UTR Verification Logged</p>
+                          <p className="text-[11px] text-slate-600">
+                            Ref: <span className="font-mono font-semibold">{item.utr}</span>. Reminders paused while Accounts Desk verifies.
+                          </p>
+                        </div>
+                      )}
+
+                      {item.type === 'distress' && (
+                        <div className="space-y-1">
+                          <p className="flex items-center gap-1 font-bold text-rose-700">
+                            <AlertTriangle className="h-3.5 w-3.5" /> Reminders Paused
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            Hum aapki sthiti samajhte hain. Automated calls band kar diye gaye hain. Principal ma'am aapki sahayata ke liye sampark karengi.
+                          </p>
+                        </div>
+                      )}
+
+                      {item.type === 'breakup' && (
+                        <div className="space-y-1.5">
+                          <p className="font-bold text-slate-900">Itemized Fee Breakup</p>
+                          <div className="space-y-1 rounded-lg bg-slate-50 p-2 text-[11px]">
+                            <div className="flex justify-between">
+                              <span>Tuition Fee</span>
+                              <span className="font-mono font-semibold">
+                                {formatINR(Math.max(item.total - 500, 0))}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Lab / Activity Fund</span>
+                              <span className="font-mono font-semibold">
+                                {formatINR(Math.min(500, item.total))}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-slate-200 pt-1 font-bold">
+                              <span>Total</span>
+                              <span className="font-mono">{formatINR(item.total)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {item.type === 'opt_out' && (
+                        <div className="space-y-1">
+                          <p className="font-bold text-slate-800">Opt-Out Confirmed</p>
+                          <p className="text-[11px] text-slate-600">
+                            Voice calls disabled per TRAI/DPDP preference. You will only receive gentle WhatsApp reminders.
+                          </p>
+                        </div>
+                      )}
+
+                      {item.type === 'receipt' && (
+                        <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                          <p className="flex items-center gap-1 font-bold text-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Receipt Confirmed
+                          </p>
+                          <p className="text-[11px] text-emerald-900">
+                            {item.isSplit ? 'First 50% Paid: ' : 'Paid: '}
+                            <span className="font-mono font-bold">{formatINR(item.amount)}</span>
+                          </p>
+                          <p className="font-mono text-[10px] text-emerald-700">{item.ref}</p>
+                        </div>
+                      )}
+
+                      {item.type !== 'upi' && (
+                        <div className="mt-1 flex items-center justify-end gap-0.5 text-[9px] text-slate-400">
+                          <span>{item.time}</span>
+                          <CheckCheck className="h-3 w-3 text-[#53BDEB]" />
                         </div>
                       )}
                     </div>
-                  )}
-
-                  {item.type === 'utr' && (
-                    <div className="space-y-1">
-                      <p className="font-bold text-sky-700">UTR Verification Logged</p>
-                      <p className="text-[11px] text-slate-600">
-                        Ref: <span className="font-mono font-semibold">{item.utr}</span>. Reminders paused while Accounts Desk verifies.
-                      </p>
-                    </div>
-                  )}
-
-                  {item.type === 'distress' && (
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-1 font-bold text-rose-700">
-                        <AlertTriangle className="h-3.5 w-3.5" /> Reminders Paused
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Hum aapki sthiti samajhte hain. Automated calls band kar diye gaye hain. Principal ma'am aapki sahayata ke liye sampark karengi.
-                      </p>
-                    </div>
-                  )}
-
-                  {item.type === 'breakup' && (
-                    <div className="space-y-1.5">
-                      <p className="font-bold text-slate-900">Itemized Fee Breakup</p>
-                      <div className="space-y-1 rounded-lg bg-slate-50 p-2 text-[11px]">
-                        <div className="flex justify-between">
-                          <span>Tuition Fee</span>
-                          <span className="font-mono font-semibold">
-                            {formatINR(Math.max(item.total - 500, 0))}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Lab / Activity Fund</span>
-                          <span className="font-mono font-semibold">
-                            {formatINR(Math.min(500, item.total))}
-                          </span>
-                        </div>
-                        <div className="flex justify-between border-t border-slate-200 pt-1 font-bold">
-                          <span>Total</span>
-                          <span className="font-mono">{formatINR(item.total)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {item.type === 'opt_out' && (
-                    <div className="space-y-1">
-                      <p className="font-bold text-slate-800">Opt-Out Confirmed</p>
-                      <p className="text-[11px] text-slate-600">
-                        Voice calls disabled per TRAI/DPDP preference. You will only receive gentle WhatsApp reminders.
-                      </p>
-                    </div>
-                  )}
-
-                  {item.type === 'receipt' && (
-                    <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
-                      <p className="flex items-center gap-1 font-bold text-emerald-700">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Receipt Confirmed
-                      </p>
-                      <p className="text-[11px] text-emerald-900">
-                        {item.isSplit ? 'First 50% Paid: ' : 'Paid: '}
-                        <span className="font-mono font-bold">{formatINR(item.amount)}</span>
-                      </p>
-                      <p className="font-mono text-[10px] text-emerald-700">{item.ref}</p>
-                    </div>
-                  )}
-
-                  <div className="mt-1 flex items-center justify-end gap-0.5 text-[9px] text-slate-400">
-                    <span>{item.time}</span>
-                    <CheckCheck className="h-3 w-3 text-sky-500" />
                   </div>
-                </div>
-              ))
+                )
+              )
             )}
+          </div>
+
+          {/* Authentic Bottom WhatsApp Composer Bar */}
+          <div className="flex items-center gap-1.5 rounded-b-[2rem] bg-[#EFEAE2] px-2.5 pb-3 pt-1.5">
+            <div className="flex flex-1 items-center justify-between rounded-full bg-white px-3 py-1.5 text-slate-400 shadow-sm">
+              <div className="flex items-center gap-2">
+                <Smile className="h-4 w-4" />
+                <span className="text-xs text-slate-400">Message</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Paperclip className="h-3.5 w-3.5 -rotate-45" />
+                <Camera className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#00A884] text-white shadow-sm">
+              <Mic className="h-4 w-4" />
+            </div>
           </div>
         </div>
         <p className="mt-3 text-center text-[11px] text-slate-400">
