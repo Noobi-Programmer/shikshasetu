@@ -1,0 +1,4 @@
+id,student_name,class_name,parent_name,phone,due,days_overdue,lang,opt_out,consent_given,past_on_time_rate
+STU-011,Kavya Malhotra,Class 5A,Nitin Malhotra,+91-9876543221,2400,6,hi,0,1,0.90
+STU-012,Devansh Chauhan,Class 8C,Rekha Chauhan,+91-9876543222,3800,19,hinglish,0,1,0.78
+STU-013,Nandini Rao,Class 12-Sci,Prakash Rao,+91-9876543223,5500,35,en,0,1,0.84
