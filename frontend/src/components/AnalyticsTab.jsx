@@ -178,7 +178,7 @@ export default function AnalyticsTab({ students, analytics }) {
             <div className="mt-5">
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-slate-400">School Strength</span>
-                <span className="font-mono text-sm font-bold text-white tabular-nums">
+                <span className="font-sans text-sm font-semibold text-white tabular-nums">
                   {totalStudents} students{' '}
                   <span className="text-xs font-normal text-slate-400">
                     (~{latePayers} overdue/mo)
@@ -199,21 +199,21 @@ export default function AnalyticsTab({ students, analytics }) {
             <div className="mt-6 grid grid-cols-3 gap-3">
               <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
                 <p className="text-[10px] uppercase tracking-wider text-slate-400">Telecaller</p>
-                <p className="mt-1 font-mono text-base font-bold text-slate-200 tabular-nums">
+                <p className="mt-1 font-sans text-base font-semibold text-slate-200 tabular-nums">
                   {formatINR(clerkCost)}
                 </p>
                 <p className="text-[10px] text-slate-500">per month</p>
               </div>
               <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
                 <p className="text-[10px] uppercase tracking-wider text-slate-400">ShikshaSetu</p>
-                <p className="mt-1 font-mono text-base font-bold text-teal-300 tabular-nums">
+                <p className="mt-1 font-sans text-base font-semibold text-teal-300 tabular-nums">
                   {formatINR(aiPlanCost)}
                 </p>
                 <p className="text-[10px] text-slate-500">per month</p>
               </div>
               <div className="rounded-xl border border-teal-400/30 bg-teal-500/15 p-3.5">
                 <p className="text-[10px] uppercase tracking-wider text-teal-200">Saved</p>
-                <p className="mt-1 font-mono text-base font-bold text-white tabular-nums">
+                <p className="mt-1 font-sans text-base font-semibold text-white tabular-nums">
                   {formatINR(monthlySavings)}
                 </p>
                 <p className="text-[10px] text-teal-200/80">per month</p>
@@ -226,7 +226,7 @@ export default function AnalyticsTab({ students, analytics }) {
               <ShieldCheck className="h-3.5 w-3.5 text-teal-400" />
               Zero NBFC underwriting or RBI lending license
             </span>
-            <span className="font-mono font-semibold text-white">~₹4.50/min COGS</span>
+            <span className="font-sans font-semibold text-white tabular-nums">~₹4.50/min COGS</span>
           </div>
         </div>
       </div>

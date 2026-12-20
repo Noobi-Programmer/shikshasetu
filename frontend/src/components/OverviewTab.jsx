@@ -233,7 +233,7 @@ export default function OverviewTab({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5 text-right font-mono text-[13px] font-semibold text-slate-900 tabular-nums">
+                    <td className="px-4 py-3.5 text-right font-sans text-[13px] font-semibold text-slate-900 tabular-nums">
                       {formatINR(s.due)}
                     </td>
 

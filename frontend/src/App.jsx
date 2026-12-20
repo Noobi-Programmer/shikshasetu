@@ -60,6 +60,12 @@ export default function App() {
   const [backendOnline, setBackendOnline] = useState(false);
   const [providerLabel, setProviderLabel] = useState('Local Demo');
   const [resetting, setResetting] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    setTimeout(() => setToast(null), 3200);
+  }, []);
 
   const loadAll = useCallback(async () => {
     try {
@@ -161,27 +167,41 @@ export default function App() {
     }
   };
 
-  const handleResolveEscalation = async (escId, studentId, { status, ptp_date }) => {
+  const handleResolveEscalation = async (
+    escId,
+    studentId,
+    { status, ptp_date, opt_out, resolution_note, toast: toastMsg }
+  ) => {
+    const note = resolution_note || `Marked ${status.replace('_', ' ')}${ptp_date ? ` (${ptp_date})` : ''}`;
     if (backendOnline) {
       try {
         await resolveEscalation(escId, {
           status: 'resolved',
-          resolution_note: `Marked ${status.replace('_', ' ')}${ptp_date ? ` (${ptp_date})` : ''}`,
+          resolution_note: note,
         });
         await loadAll();
+        if (toastMsg) showToast(toastMsg);
         return;
       } catch {
         // fall through to optimistic local update
       }
     }
     setEscalations((prev) =>
-      prev.map((e) => (e.id === escId ? { ...e, status: 'resolved' } : e))
+      prev.map((e) => (e.id === escId ? { ...e, status: 'resolved', summary: `${e.summary} • Resolution: ${note}` } : e))
     );
     setStudents((prev) =>
       prev.map((s) =>
-        s.id === studentId ? { ...s, status, ptp_date: ptp_date || s.ptp_date } : s
+        s.id === studentId
+          ? {
+              ...s,
+              status,
+              ptp_date: ptp_date || s.ptp_date,
+              opt_out: opt_out ? true : s.opt_out,
+            }
+          : s
       )
     );
+    if (toastMsg) showToast(toastMsg);
   };
 
   const openEscCount = escalations.filter((e) => e.status === 'open').length;
@@ -422,6 +442,12 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-slate-800 bg-[#0B1120] px-4 py-2.5 text-xs font-medium text-white shadow-soft">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
