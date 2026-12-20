@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  AlertTriangle,
   CheckCircle2,
   HeartHandshake,
   HelpCircle,
@@ -13,15 +12,13 @@ import { formatINR } from '../services/api';
 const REASON_CONFIG = {
   distress: {
     label: 'Financial Distress',
-    badge: 'bg-rose-100 text-rose-700 border-rose-200',
+    badge: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200',
     icon: HeartHandshake,
-    cardBorder: 'border-rose-200',
   },
   dispute: {
     label: 'Fee Dispute',
-    badge: 'bg-violet-100 text-violet-700 border-violet-200',
+    badge: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200',
     icon: HelpCircle,
-    cardBorder: 'border-violet-200',
   },
 };
 
@@ -34,30 +31,27 @@ export default function EscalationTab({
   const openEscalations = escalations.filter((e) => e.status === 'open');
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Principal's Human-in-the-Loop Escalation Queue
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Deduplicated live escalations from <code className="rounded bg-white px-1 py-0.5">GET /api/escalations</code> — automated calling pauses immediately on distress or dispute.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 shadow-sm">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            {openEscalations.length} open cases
-          </span>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-sm font-bold text-slate-900">
+            Human-in-the-Loop Escalation Queue
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Automated reminders pause immediately when distress or fee disputes are detected.
+          </p>
         </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+          {openEscalations.length} awaiting review
+        </span>
       </div>
 
       {openEscalations.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-14 text-center shadow-sm">
-          <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">All clear!</h3>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-14 text-center shadow-card">
+          <CheckCircle2 className="mx-auto h-9 w-9 text-teal-600" />
+          <h3 className="mt-3 font-display text-sm font-bold text-slate-900">Queue is clear</h3>
           <p className="mt-1 text-xs text-slate-500">
-            No open escalations. Trigger "Medical emergency" or "Why extra charge?" in the Live Voice Simulator to watch deduplicated escalations appear here.
+            Trigger a "Medical emergency" or "Why extra charge?" call in Voice Studio to test live escalations.
           </p>
         </div>
       ) : (
@@ -71,65 +65,61 @@ export default function EscalationTab({
             return (
               <div
                 key={esc.id}
-                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm ${cfg.cardBorder}`}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card transition hover:shadow-soft"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cfg.badge}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${cfg.badge}`}
                         >
                           <Icon className="h-3 w-3" />
                           {cfg.label}
                         </span>
                         <span className="font-mono text-[10px] text-slate-400">{esc.id}</span>
                       </div>
-                      <h3 className="mt-2 text-base font-bold text-slate-900">
-                        {esc.parent_name}{' '}
-                        <span className="text-xs font-normal text-slate-500">
-                          • {esc.student_name} ({esc.class_name})
-                        </span>
+                      <h3 className="mt-2.5 font-display text-base font-bold text-slate-900">
+                        {esc.parent_name}
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Due: <strong className="text-slate-800">{formatINR(esc.due)}</strong> •{' '}
-                        {esc.phone}
+                        {esc.student_name} · {esc.class_name} ·{' '}
+                        <span className="font-mono font-semibold text-slate-800">
+                          {formatINR(esc.due)}
+                        </span>
                       </p>
                     </div>
                     {studentObj && (
                       <button
                         onClick={() => onCallStudent(studentObj)}
-                        className="rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50"
-                        title="Open in Voice Simulator"
+                        className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
+                        title="Open in Voice Studio"
                       >
                         <PhoneCall className="h-4 w-4" />
                       </button>
                     )}
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      AI Summary & Captured Quote
+                  <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                      Captured Context
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                      {esc.summary}
-                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-700">{esc.summary}</p>
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
                   <button
                     onClick={() =>
                       onResolveStudent(esc.id, esc.student_id, {
                         status: 'split_approved',
                         ptp_date: '2027-01-05',
-                        label: `Approved 50/50 split (${formatINR(half)} × 2)`,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700"
                   >
                     <Split className="h-3.5 w-3.5" />
-                    Approve 50/50 Split
+                    Approve 50/50 ({formatINR(half)})
                   </button>
 
                   <button
@@ -137,10 +127,9 @@ export default function EscalationTab({
                       onResolveStudent(esc.id, esc.student_id, {
                         status: 'ptp_scheduled',
                         ptp_date: '2027-01-10',
-                        label: 'Granted 15-day extension',
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 transition hover:bg-purple-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     <CalendarClock className="h-3.5 w-3.5" />
                     15-Day Extension
@@ -150,10 +139,9 @@ export default function EscalationTab({
                     onClick={() =>
                       onResolveStudent(esc.id, esc.student_id, {
                         status: 'recovered',
-                        label: 'Marked resolved by Principal',
                       })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
                   >
                     Mark Resolved
                   </button>

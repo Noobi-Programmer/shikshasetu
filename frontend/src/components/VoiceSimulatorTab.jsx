@@ -9,7 +9,6 @@ import {
   VolumeX,
   CheckCheck,
   ShieldCheck,
-  Sparkles,
   IndianRupee,
   AlertTriangle,
   Calendar,
@@ -17,6 +16,7 @@ import {
   Battery,
   CheckCircle2,
   Ban,
+  AudioLines,
 } from 'lucide-react';
 import { QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
 import {
@@ -26,15 +26,6 @@ import {
   sendVoiceTurn,
   speakText,
 } from '../services/api';
-
-const SCENARIO_COLORS = {
-  amber: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100',
-  sky: 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100',
-  rose: 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100',
-  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
-  violet: 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100',
-  slate: 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200',
-};
 
 export default function VoiceSimulatorTab({
   students,
@@ -48,6 +39,7 @@ export default function VoiceSimulatorTab({
   const student = students.find((s) => s.id === activeStudentId) || students[0];
   const [lang, setLang] = useState(student?.lang || 'hi');
   const [callActive, setCallActive] = useState(false);
+  const [callSeconds, setCallSeconds] = useState(0);
   const [turnNumber, setTurnNumber] = useState(1);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isListening, setIsListening] = useState(false);
@@ -61,6 +53,15 @@ export default function VoiceSimulatorTab({
 
   const recognitionRef = useRef(null);
   const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    if (!callActive) {
+      setCallSeconds(0);
+      return;
+    }
+    const timer = setInterval(() => setCallSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [callActive]);
 
   useEffect(() => {
     if (!student) return;
@@ -80,7 +81,10 @@ export default function VoiceSimulatorTab({
     const withinHours = simulatedHour >= 8 && simulatedHour < 19;
     const localReasons = [];
     if (student.opt_out) localReasons.push('Parent opted out of voice calls (WhatsApp-only)');
-    if (!withinHours) localReasons.push(`Outside RBI 08:00–19:00 IST window (${String(simulatedHour).padStart(2, '0')}:00 IST)`);
+    if (!withinHours)
+      localReasons.push(
+        `Outside RBI 08:00–19:00 IST window (${String(simulatedHour).padStart(2, '0')}:00 IST)`
+      );
 
     if (!backendOnline) {
       setComplianceResult({
@@ -116,6 +120,9 @@ export default function VoiceSimulatorTab({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking]);
 
+  const formatTimer = (sec) =>
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
   const nowTime = () =>
     new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
@@ -144,8 +151,8 @@ export default function VoiceSimulatorTab({
       {
         id: `wa-init-${Date.now()}`,
         type: 'info',
-        title: 'Meta Utility Notice • Verified School',
-        body: `Namaste ${student.parent_name}, AI disclosure + Right-Party Verification (RPV) active before sharing any dues. Reply STOP anytime for WhatsApp-only.`,
+        title: 'Meta Utility Notice',
+        body: `Namaste ${student.parent_name}, AI disclosure + Right-Party Verification (RPV) is active before sharing any dues. Reply STOP anytime for WhatsApp-only.`,
         time: nowTime(),
       },
     ]);
@@ -170,15 +177,9 @@ export default function VoiceSimulatorTab({
   const handleParentMessage = async (rawText) => {
     const text = rawText.trim();
     if (!text || !student) return;
+    if (complianceResult && !complianceResult.allowed) return;
 
-    if (complianceResult && !complianceResult.allowed) {
-      return;
-    }
-
-    if (!callActive) {
-      setCallActive(true);
-    }
-
+    if (!callActive) setCallActive(true);
     setMessages((prev) => [...prev, { role: 'parent', text, time: nowTime() }]);
     setInputText('');
     setIsThinking(true);
@@ -205,7 +206,6 @@ export default function VoiceSimulatorTab({
 
     if (voiceEnabled) speakText(replyText, lang);
 
-    // Push live WhatsApp Meta Utility cards
     const newWA = [];
     if (res.send_upi_link) {
       const half = Math.floor((student.due || 0) / 2);
@@ -215,7 +215,6 @@ export default function VoiceSimulatorTab({
         amount: student.due,
         half,
         splitOffered: Boolean(res.split_offered),
-        ptpDate: res.ptp_date,
         time: nowTime(),
       });
     }
@@ -249,11 +248,8 @@ export default function VoiceSimulatorTab({
         time: nowTime(),
       });
     }
-    if (newWA.length > 0) {
-      setWhatsappItems((prev) => [...prev, ...newWA]);
-    }
+    if (newWA.length > 0) setWhatsappItems((prev) => [...prev, ...newWA]);
 
-    // Refresh live backend state or update local offline state
     if (res.engine === 'offline-demo') {
       onOfflineUpdate(student.id, res, text);
     } else {
@@ -265,18 +261,15 @@ export default function VoiceSimulatorTab({
     const SpeechRecognition =
       typeof window !== 'undefined' &&
       (window.SpeechRecognition || window.webkitSpeechRecognition);
-
     if (!SpeechRecognition) {
-      alert('Speech Recognition requires Chrome/Edge. You can also use the Quick Scenario chips below!');
+      alert('Speech Recognition requires Chrome or Edge. Use the quick scenario buttons below!');
       return;
     }
-
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
       return;
     }
-
     const rec = new SpeechRecognition();
     rec.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
     rec.interimResults = false;
@@ -309,11 +302,7 @@ export default function VoiceSimulatorTab({
     ]);
     onOfflineUpdate(
       student.id,
-      {
-        intent: isSplit ? 'ptp' : 'recovered',
-        utr_number: ref,
-        split_offered: isSplit,
-      },
+      { intent: isSplit ? 'ptp' : 'recovered', utr_number: ref, split_offered: isSplit },
       `Paid ${formatINR(amount)} via WhatsApp UPI (${ref})`
     );
   };
@@ -323,44 +312,51 @@ export default function VoiceSimulatorTab({
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-      {/* Left 7 cols */}
-      <div className="space-y-5 xl:col-span-7">
-        {/* Call Control Card */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Left 7 cols: Obsidian Call Stage + Transcript + Telemetry */}
+      <div className="space-y-4 xl:col-span-7">
+        {/* Executive Dark Call Stage */}
+        <div className="overflow-hidden rounded-2xl bg-[#0B1120] p-5 text-white shadow-soft">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
-              <div className="relative">
-                {callActive && (
-                  <span className="animate-pulse-ring absolute inset-0 rounded-full bg-emerald-400/60" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 ring-1 ring-teal-400/30">
+                {callActive ? (
+                  <div className="flex h-5 items-center gap-0.5">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <span
+                        key={i}
+                        className="eq-bar w-1 rounded-full bg-teal-300"
+                        style={{ height: '100%', animationDelay: `${i * 0.14}s` }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <AudioLines className="h-5 w-5 text-teal-300" />
                 )}
-                <div
-                  className={`relative flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white shadow-sm ${
-                    blocked ? 'bg-rose-600' : callActive ? 'bg-emerald-600' : 'bg-slate-800'
-                  }`}
-                >
-                  {(student.parent_name || 'P')
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')
-                    .slice(0, 2)}
-                </div>
               </div>
+
               <div>
-                <select
-                  value={student.id}
-                  onChange={(e) => onSelectStudent(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-sm font-bold text-slate-900 outline-none focus:border-indigo-400"
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.id}: {s.parent_name} — {s.student_name} ({formatINR(s.due)})
-                      {s.opt_out ? ' [OPT-OUT]' : ''}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-slate-500">
-                  {student.class_name} • {student.phone} • Overdue {student.days_overdue}d •{' '}
-                  <span className="font-semibold text-slate-700">{student.status}</span>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={student.id}
+                    onChange={(e) => onSelectStudent(e.target.value)}
+                    className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white outline-none focus:border-teal-400"
+                  >
+                    {students.map((s) => (
+                      <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                        {s.id} · {s.parent_name} ({formatINR(s.due)})
+                        {s.opt_out ? ' [OPT-OUT]' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {callActive && (
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 tabular-nums">
+                      LIVE · {formatTimer(callSeconds)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs text-slate-400">
+                  {student.student_name} · {student.class_name} · Overdue{' '}
+                  <span className="text-slate-200">{student.days_overdue} days</span>
                 </p>
               </div>
             </div>
@@ -369,19 +365,19 @@ export default function VoiceSimulatorTab({
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none"
+                className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
               >
-                <option value="hi">Hindi (हिंदी)</option>
-                <option value="hinglish">Hinglish</option>
-                <option value="en">English</option>
+                <option value="hi" className="bg-slate-900">Hindi</option>
+                <option value="hinglish" className="bg-slate-900">Hinglish</option>
+                <option value="en" className="bg-slate-900">English</option>
               </select>
 
               <button
                 onClick={() => setVoiceEnabled((v) => !v)}
                 className={`rounded-xl border p-2 transition ${
                   voiceEnabled
-                    ? 'border-indigo-200 bg-indigo-50 text-indigo-600'
-                    : 'border-slate-200 bg-white text-slate-400'
+                    ? 'border-teal-400/40 bg-teal-500/20 text-teal-300'
+                    : 'border-white/15 bg-white/5 text-slate-400'
                 }`}
                 title="Toggle AI Voice Output"
               >
@@ -392,67 +388,57 @@ export default function VoiceSimulatorTab({
                 <button
                   onClick={startCall}
                   disabled={blocked}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition ${
-                    blocked
-                      ? 'cursor-not-allowed bg-slate-300'
-                      : 'bg-emerald-600 hover:bg-emerald-700'
-                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2 text-xs font-bold text-[#042F2E] transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
                 >
                   <PhoneCall className="h-3.5 w-3.5" />
-                  Start AI Call
+                  Start Call
                 </button>
               ) : (
                 <button
                   onClick={endCall}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-600"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
-                  End Call
+                  End
                 </button>
               )}
             </div>
           </div>
 
           {blocked && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-              <Ban className="h-4 w-4 shrink-0" />
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
+              <Ban className="h-4 w-4 shrink-0 text-rose-400" />
               <span>
-                <strong>Compliance Guardrail Blocked Call:</strong>{' '}
-                {complianceResult.reasons.join(' • ')}
+                <strong className="text-white">Call blocked by guardrail:</strong>{' '}
+                {complianceResult.reasons.join(' · ')}
               </span>
             </div>
           )}
         </div>
 
-        {/* Transcript */}
-        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* Conversation Surface */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-            <span className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  callActive ? 'animate-pulse bg-emerald-500' : 'bg-slate-300'
-                }`}
-              />
-              Live Voice Transcript (Turn {turnNumber})
+            <span className="text-xs font-semibold text-slate-700">
+              Conversation Transcript{' '}
+              <span className="ml-1 font-normal text-slate-400">· Turn {turnNumber}</span>
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-              Engine: {telemetry?.engine || (backendOnline ? 'Backend Ready' : 'Offline Demo')}
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              {telemetry?.engine || (backendOnline ? 'API Connected' : 'Smart Demo')}
             </span>
           </div>
 
-          <div className="h-72 space-y-3 overflow-y-auto bg-slate-50/50 p-5">
+          <div className="h-[290px] space-y-3.5 overflow-y-auto bg-[#FAFAFB] p-5">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
-                <div className="mb-3 rounded-2xl bg-indigo-50 p-3 text-indigo-600">
-                  <Sparkles className="h-6 w-6" />
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                  <AudioLines className="h-5 w-5" />
                 </div>
                 <p className="text-sm font-semibold text-slate-800">
-                  {blocked
-                    ? 'Calling disabled by RBI / TRAI Compliance Guardrail'
-                    : 'Click "Start AI Call" for Turn-1 RPV Disclosure'}
+                  {blocked ? 'Calling paused by compliance rules' : 'Ready to start voice session'}
                 </p>
-                <p className="mt-1 max-w-sm text-xs text-slate-500">
-                  Or tap any quick-test scenario below to see live intent extraction, WhatsApp Utility templates, and deduplicated Principal escalations.
+                <p className="mt-1 max-w-xs text-xs text-slate-500">
+                  Tap <strong>Start Call</strong> for Turn-1 RPV disclosure, or test any parent response below.
                 </p>
               </div>
             ) : (
@@ -462,34 +448,38 @@ export default function VoiceSimulatorTab({
                   className={`flex ${m.role === 'ai' ? 'justify-start' : 'justify-end'}`}
                 >
                   <div
-                    className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                    className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed ${
                       m.role === 'ai'
-                        ? 'rounded-tl-sm border border-slate-200 bg-white text-slate-800'
-                        : 'rounded-tr-sm bg-indigo-600 text-white'
+                        ? 'rounded-tl-sm border border-slate-200/80 bg-white text-slate-800 shadow-card'
+                        : 'rounded-tr-sm bg-[#0F172A] text-white'
                     }`}
                   >
-                    <p className="mb-1 text-[10px] font-semibold opacity-70">
-                      {m.role === 'ai' ? 'ShikshaSetu AI' : student.parent_name} • {m.time}
+                    <p
+                      className={`mb-1 text-[10px] font-medium ${
+                        m.role === 'ai' ? 'text-teal-700' : 'text-slate-400'
+                      }`}
+                    >
+                      {m.role === 'ai' ? 'ShikshaSetu AI' : student.parent_name} · {m.time}
                     </p>
-                    <p className="leading-relaxed">{m.text}</p>
+                    <p>{m.text}</p>
                   </div>
                 </div>
               ))
             )}
             {isThinking && (
               <div className="flex justify-start">
-                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-500">
-                  Analyzing with Gemini / Sarvam / compliance guardrails...
+                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-500">
+                  Listening & extracting intent...
                 </div>
               </div>
             )}
             <div ref={chatEndRef} />
           </div>
 
-          {/* Scenario Chips */}
-          <div className="border-t border-slate-100 bg-white px-4 py-3">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              One-Click Parent Scenarios (Pitch Demo)
+          {/* Quick Scenario Chips */}
+          <div className="border-t border-slate-100 bg-white px-5 py-3">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+              Quick Demo Scenarios
             </p>
             <div className="flex flex-wrap gap-1.5">
               {QUICK_SCENARIOS.map((sc) => (
@@ -497,7 +487,7 @@ export default function VoiceSimulatorTab({
                   key={sc.id}
                   disabled={blocked}
                   onClick={() => handleParentMessage(sc.text)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${SCENARIO_COLORS[sc.color]}`}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {sc.label}
                 </button>
@@ -505,13 +495,13 @@ export default function VoiceSimulatorTab({
             </div>
           </div>
 
-          {/* Input */}
+          {/* Input Bar */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleParentMessage(inputText);
             }}
-            className="flex items-center gap-2 rounded-b-2xl border-t border-slate-100 bg-white p-3"
+            className="flex items-center gap-2 border-t border-slate-100 bg-white p-3.5"
           >
             <button
               type="button"
@@ -520,7 +510,7 @@ export default function VoiceSimulatorTab({
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-40 ${
                 isListening
                   ? 'animate-pulse bg-rose-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
               title="Speak as Parent (Chrome/Edge)"
             >
@@ -535,79 +525,81 @@ export default function VoiceSimulatorTab({
                 blocked
                   ? 'Call blocked by compliance guardrail'
                   : isListening
-                    ? 'Listening...'
+                    ? 'Listening to microphone...'
                     : 'Type or speak parent reply...'
               }
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:bg-white disabled:opacity-50"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:bg-white disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={blocked}
-              className="flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-40"
+              className="flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" /> Send
             </button>
           </form>
         </div>
 
-        {/* Telemetry */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        {/* Clean Telemetry Strip */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-card">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Live AI Decision & Compliance Telemetry
-            </h3>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
-              <ShieldCheck className="h-3.5 w-3.5" /> RPV + Anti-Harassment ON
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+              AI Decision Telemetry
+            </p>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">
+              <ShieldCheck className="h-3.5 w-3.5" /> RPV & Guardrails ON
             </span>
           </div>
           {telemetry ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase text-slate-400">Intent</p>
-                <p className="mt-1 text-xs font-bold text-slate-900">{telemetry.intent}</p>
+              <div>
+                <p className="text-[10px] font-medium uppercase text-slate-400">Intent</p>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-slate-900">
+                  {telemetry.intent}
+                </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase text-slate-400">Distress Flag</p>
+              <div>
+                <p className="text-[10px] font-medium uppercase text-slate-400">Distress</p>
                 <p
-                  className={`mt-1 text-xs font-bold ${
+                  className={`mt-0.5 text-xs font-semibold ${
                     telemetry.distress_flag ? 'text-rose-600' : 'text-emerald-700'
                   }`}
                 >
-                  {telemetry.distress_flag ? 'YES — Paused' : 'No'}
+                  {telemetry.distress_flag ? 'Flagged · Paused' : 'None'}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase text-slate-400">PTP / Split</p>
-                <p className="mt-1 flex items-center gap-1 text-xs font-bold text-indigo-700">
-                  <Calendar className="h-3 w-3" />
+              <div>
+                <p className="text-[10px] font-medium uppercase text-slate-400">PTP / Split</p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-800">
+                  <Calendar className="h-3 w-3 text-slate-400" />
                   {telemetry.ptp_date || (telemetry.split_offered ? '50/50 Split' : '—')}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <p className="text-[10px] font-semibold uppercase text-slate-400">Escalation</p>
+              <div>
+                <p className="text-[10px] font-medium uppercase text-slate-400">Routing</p>
                 <p
-                  className={`mt-1 text-xs font-bold ${
-                    telemetry.escalate_to_principal ? 'text-rose-600' : 'text-slate-600'
+                  className={`mt-0.5 text-xs font-semibold ${
+                    telemetry.escalate_to_principal ? 'text-rose-600' : 'text-slate-700'
                   }`}
                 >
-                  {telemetry.escalate_to_principal ? 'Principal Queue' : 'Auto-Handled'}
+                  {telemetry.escalate_to_principal ? 'Principal Queue' : 'Automated'}
                 </p>
               </div>
             </div>
           ) : (
             <p className="text-xs text-slate-400">
-              Start a call to inspect live intent, PTP capture, split offers, and escalation routing.
+              Live intent classification, distress detection, and PTP dates appear here during a call.
             </p>
           )}
         </div>
       </div>
 
-      {/* Right 5 cols: WhatsApp Meta Utility Preview */}
+      {/* Right 5 cols: Sleek Parent WhatsApp Preview */}
       <div className="flex flex-col items-center xl:col-span-5">
-        <div className="w-full max-w-[360px] rounded-[2.4rem] border-[8px] border-slate-900 bg-slate-900 shadow-xl">
-          <div className="flex items-center justify-between px-6 pb-1.5 pt-2.5 text-[10px] font-semibold text-white">
-            <span>{String(simulatedHour).padStart(2, '0')}:15</span>
-            <div className="h-3.5 w-20 rounded-full bg-slate-800" />
+        <div className="w-full max-w-[356px] rounded-[2.6rem] border-[9px] border-[#0B1120] bg-[#0B1120] shadow-phone">
+          <div className="flex items-center justify-between px-6 pb-2 pt-2.5 text-[10px] font-semibold text-white">
+            <span className="tabular-nums">{String(simulatedHour).padStart(2, '0')}:15</span>
+            <div className="h-4 w-20 rounded-full bg-slate-900" />
             <div className="flex items-center gap-1">
               <Wifi className="h-3 w-3" />
               <Battery className="h-3.5 w-3.5" />
@@ -615,23 +607,23 @@ export default function VoiceSimulatorTab({
           </div>
 
           <div className="flex items-center gap-2.5 bg-[#075E54] px-4 py-3 text-white">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-400 text-xs font-bold text-[#075E54]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-300 text-xs font-bold text-[#042F2E]">
               SS
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">{SCHOOL_INFO.name}</p>
-              <p className="text-[10px] text-emerald-100">Meta Utility Template • Verified</p>
+              <p className="text-[10px] text-emerald-100/90">Verified Utility Account</p>
             </div>
           </div>
 
-          <div className="h-[520px] space-y-2.5 overflow-y-auto rounded-b-[1.9rem] bg-[#ECE5DD] p-3">
+          <div className="h-[520px] space-y-2.5 overflow-y-auto rounded-b-[2rem] bg-[#EAE4DC] p-3.5">
             {whatsappItems.length === 0 ? (
-              <div className="mt-24 rounded-xl bg-white/90 p-4 text-center shadow-sm">
-                <p className="text-xs font-semibold text-slate-700">
-                  Parent WhatsApp Utility Preview
+              <div className="mt-28 rounded-xl bg-white/95 p-4 text-center shadow-sm">
+                <p className="text-xs font-semibold text-slate-800">
+                  Parent WhatsApp Preview
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Start the call to watch verified UPI payment links, 50/50 split offers, and distress pauses arrive here in real time.
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  UPI payment links, 50/50 split cards, and receipt confirmations appear here live during the call.
                 </p>
               </div>
             ) : (
@@ -650,10 +642,13 @@ export default function VoiceSimulatorTab({
                   {item.type === 'upi' && (
                     <div className="space-y-2">
                       <p className="font-bold text-slate-900">
-                        Fee Link — {student.student_name}
+                        Fee Link · {student.student_name}
                       </p>
                       <p className="text-[11px] text-slate-600">
-                        Due: <span className="font-bold text-slate-900">{formatINR(item.amount)}</span>
+                        Due:{' '}
+                        <span className="font-mono font-bold text-slate-900">
+                          {formatINR(item.amount)}
+                        </span>
                         <br />
                         VPA: <span className="font-mono text-[10px]">{SCHOOL_INFO.upi_vpa}</span>
                       </p>
@@ -661,7 +656,7 @@ export default function VoiceSimulatorTab({
                         <div className="space-y-1.5 pt-1">
                           <button
                             onClick={() => simulatePayment(item.amount, false)}
-                            className="flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-600 py-2 text-[11px] font-bold text-white transition hover:bg-emerald-700"
+                            className="flex w-full items-center justify-center gap-1 rounded-lg bg-[#008069] py-2 text-[11px] font-bold text-white transition hover:bg-[#016a57]"
                           >
                             <IndianRupee className="h-3.5 w-3.5" />
                             Pay {formatINR(item.amount)} via UPI
@@ -669,15 +664,15 @@ export default function VoiceSimulatorTab({
                           {item.splitOffered && (
                             <button
                               onClick={() => simulatePayment(item.half, true)}
-                              className="flex w-full items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 py-1.5 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-100"
+                              className="flex w-full items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50 py-1.5 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-100"
                             >
-                              Pay 50% Now ({formatINR(item.half)}) • 0% Interest
+                              Pay 50% ({formatINR(item.half)}) · 0% Interest
                             </button>
                           )}
                         </div>
                       ) : (
                         <div className="flex items-center gap-1 rounded-lg bg-emerald-50 p-2 text-[11px] font-semibold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Payment completed!
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Payment settled
                         </div>
                       )}
                     </div>
@@ -685,9 +680,9 @@ export default function VoiceSimulatorTab({
 
                   {item.type === 'utr' && (
                     <div className="space-y-1">
-                      <p className="font-bold text-sky-700">UTR Verification Pending</p>
+                      <p className="font-bold text-sky-700">UTR Verification Logged</p>
                       <p className="text-[11px] text-slate-600">
-                        Recorded UTR: <span className="font-mono font-semibold">{item.utr}</span>. Reminders paused while Accounts Desk verifies.
+                        Ref: <span className="font-mono font-semibold">{item.utr}</span>. Reminders paused while Accounts Desk verifies.
                       </p>
                     </div>
                   )}
@@ -695,29 +690,33 @@ export default function VoiceSimulatorTab({
                   {item.type === 'distress' && (
                     <div className="space-y-1">
                       <p className="flex items-center gap-1 font-bold text-rose-700">
-                        <AlertTriangle className="h-3.5 w-3.5" /> Automated Calls Paused
+                        <AlertTriangle className="h-3.5 w-3.5" /> Reminders Paused
                       </p>
                       <p className="text-[11px] text-slate-600">
-                        Hum aapki sthiti samajhte hain. Automated reminders band kar diye gaye hain. Principal ma'am aapki sahayata ke liye seedha sampark karengi.
+                        Hum aapki sthiti samajhte hain. Automated calls band kar diye gaye hain. Principal ma'am aapki sahayata ke liye sampark karengi.
                       </p>
                     </div>
                   )}
 
                   {item.type === 'breakup' && (
                     <div className="space-y-1.5">
-                      <p className="font-bold text-violet-700">Itemized Fee Breakup</p>
+                      <p className="font-bold text-slate-900">Itemized Fee Breakup</p>
                       <div className="space-y-1 rounded-lg bg-slate-50 p-2 text-[11px]">
                         <div className="flex justify-between">
-                          <span>Base Tuition Fee</span>
-                          <span className="font-semibold">{formatINR(Math.max(item.total - 500, 0))}</span>
+                          <span>Tuition Fee</span>
+                          <span className="font-mono font-semibold">
+                            {formatINR(Math.max(item.total - 500, 0))}
+                          </span>
                         </div>
                         <div className="flex justify-between">
                           <span>Lab / Activity Fund</span>
-                          <span className="font-semibold">{formatINR(Math.min(500, item.total))}</span>
+                          <span className="font-mono font-semibold">
+                            {formatINR(Math.min(500, item.total))}
+                          </span>
                         </div>
                         <div className="flex justify-between border-t border-slate-200 pt-1 font-bold">
                           <span>Total</span>
-                          <span>{formatINR(item.total)}</span>
+                          <span className="font-mono">{formatINR(item.total)}</span>
                         </div>
                       </div>
                     </div>
@@ -725,7 +724,7 @@ export default function VoiceSimulatorTab({
 
                   {item.type === 'opt_out' && (
                     <div className="space-y-1">
-                      <p className="font-bold text-slate-700">Opt-Out Confirmed</p>
+                      <p className="font-bold text-slate-800">Opt-Out Confirmed</p>
                       <p className="text-[11px] text-slate-600">
                         Voice calls disabled per TRAI/DPDP preference. You will only receive gentle WhatsApp reminders.
                       </p>
@@ -739,9 +738,9 @@ export default function VoiceSimulatorTab({
                       </p>
                       <p className="text-[11px] text-emerald-900">
                         {item.isSplit ? 'First 50% Paid: ' : 'Paid: '}
-                        <span className="font-bold">{formatINR(item.amount)}</span>
+                        <span className="font-mono font-bold">{formatINR(item.amount)}</span>
                       </p>
-                      <p className="font-mono text-[10px] text-emerald-700">Ref: {item.ref}</p>
+                      <p className="font-mono text-[10px] text-emerald-700">{item.ref}</p>
                     </div>
                   )}
 
@@ -754,8 +753,8 @@ export default function VoiceSimulatorTab({
             )}
           </div>
         </div>
-        <p className="mt-3 text-center text-[11px] text-slate-500">
-          Grievance Officer: {SCHOOL_INFO.grievance_officer}
+        <p className="mt-3 text-center text-[11px] text-slate-400">
+          {SCHOOL_INFO.grievance_officer}
         </p>
       </div>
     </div>

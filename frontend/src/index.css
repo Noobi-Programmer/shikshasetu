@@ -6,9 +6,22 @@
   html,
   body {
     font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-    background-color: #f8fafc;
+    background-color: #f6f7f9;
     color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 ::-webkit-scrollbar {
@@ -26,21 +39,29 @@
   background: #94a3b8;
 }
 
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.92);
-    opacity: 0.7;
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
   }
-  70% {
-    transform: scale(1.22);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.22);
-    opacity: 0;
+  50% {
+    transform: scaleY(1);
   }
 }
 
-.animate-pulse-ring {
-  animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+.eq-bar {
+  animation: eq-bar 0.9s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes subtle-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-subtle-pulse {
+  animation: subtle-pulse 1.8s ease-in-out infinite;
 }

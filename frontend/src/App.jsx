@@ -5,10 +5,12 @@ import {
   AlertTriangle,
   BarChart3,
   ShieldCheck,
-  GraduationCap,
   Clock,
-  Sparkles,
   RotateCcw,
+  Menu,
+  X,
+  AudioLines,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   FALLBACK_ESCALATIONS,
@@ -27,8 +29,28 @@ import VoiceSimulatorTab from './components/VoiceSimulatorTab';
 import EscalationTab from './components/EscalationTab';
 import AnalyticsTab from './components/AnalyticsTab';
 
+const TAB_TITLES = {
+  overview: {
+    title: 'Fee Recovery Overview',
+    subtitle: 'Prioritized parent accounts across Hindi, Hinglish, and English.',
+  },
+  voice: {
+    title: 'Live Voice Studio',
+    subtitle: 'Empathetic AI calls with Turn-1 RPV disclosure and live WhatsApp UPI.',
+  },
+  escalations: {
+    title: 'Principal Escalations',
+    subtitle: 'Distress & fee-dispute cases paused automatically for human review.',
+  },
+  analytics: {
+    title: 'Analytics & Unit Economics',
+    subtitle: 'Real-time recovery velocity, language mix, and telecaller cost savings.',
+  },
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [students, setStudents] = useState(FALLBACK_STUDENTS);
   const [escalations, setEscalations] = useState(FALLBACK_ESCALATIONS);
   const [analytics, setAnalytics] = useState(null);
@@ -64,6 +86,7 @@ export default function App() {
   const handleCallStudent = (student) => {
     setActiveStudentId(student.id);
     setActiveTab('voice');
+    setMobileMenuOpen(false);
   };
 
   const handleResetDemo = async () => {
@@ -116,9 +139,7 @@ export default function App() {
         const exists = prev.find((e) => e.student_id === studentId && e.status === 'open');
         const summary = `Parent reported: "${utterance.slice(0, 140)}"`;
         if (exists) {
-          return prev.map((e) =>
-            e.id === exists.id ? { ...e, reason, summary } : e
-          );
+          return prev.map((e) => (e.id === exists.id ? { ...e, reason, summary } : e));
         }
         return [
           {
@@ -145,156 +166,249 @@ export default function App() {
     );
     setStudents((prev) =>
       prev.map((s) =>
-        s.id === studentId
-          ? { ...s, status, ptp_date: ptp_date || s.ptp_date }
-          : s
+        s.id === studentId ? { ...s, status, ptp_date: ptp_date || s.ptp_date } : s
       )
     );
   };
 
   const openEscCount = escalations.filter((e) => e.status === 'open').length;
   const withinWindow = simulatedHour >= 8 && simulatedHour < 19;
+  const currentMeta = TAB_TITLES[activeTab];
 
   const navItems = [
-    { id: 'overview', label: 'Pending Fees', icon: LayoutDashboard },
-    { id: 'voice', label: 'Live Voice AI', icon: PhoneCall, highlight: true },
-    { id: 'escalations', label: 'Escalation Queue', icon: AlertTriangle, badge: openEscCount },
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'voice', label: 'Voice Studio', icon: PhoneCall, liveDot: true },
+    { id: 'escalations', label: 'Escalations', icon: AlertTriangle, badge: openEscCount },
     { id: 'analytics', label: 'Analytics & ROI', icon: BarChart3 },
   ];
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-slate-900">
-                  ShikshaSetu <span className="text-indigo-600">Voice</span>
-                </span>
-                <span className="hidden items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700 sm:inline-flex">
-                  <Sparkles className="h-2.5 w-2.5" /> {providerLabel}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                {SCHOOL_INFO.name} • {SCHOOL_INFO.city}
-              </p>
-            </div>
+  const SidebarContent = () => (
+    <div className="flex h-full flex-col justify-between bg-[#0B1120] px-4 py-6 text-slate-300">
+      <div>
+        {/* Brand */}
+        <div className="flex items-center gap-3 px-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500 text-[#042F2E] shadow-lg shadow-teal-500/20">
+            <AudioLines className="h-5 w-5" strokeWidth={2.4} />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Simulated IST Hour Compliance Toggle */}
-            <button
-              onClick={() => setSimulatedHour((h) => (h === 11 ? 21 : 11))}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
-                withinWindow
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-rose-200 bg-rose-50 text-rose-700'
-              }`}
-              title="Toggle simulated IST hour to demo RBI 8 AM–7 PM calling window block"
-            >
-              <Clock className="h-3.5 w-3.5" />
-              {String(simulatedHour).padStart(2, '0')}:00 IST ({withinWindow ? 'Allowed' : 'Blocked'})
-            </button>
-
-            <span className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-[11px] font-medium text-emerald-800 lg:flex">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              DPDP & RPV Guardrails ON
-            </span>
-
-            <button
-              onClick={handleResetDemo}
-              disabled={resetting}
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} />
-              Reset Demo
-            </button>
+          <div>
+            <p className="font-display text-sm font-extrabold tracking-tight text-white">
+              ShikshaSetu
+            </p>
+            <p className="text-[11px] font-medium text-teal-300/80">Voice AI Studio</p>
           </div>
         </div>
 
-        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
+        {/* Workspace Pill */}
+        <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+            Institution
+          </p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-white">
+            {SCHOOL_INFO.name}
+          </p>
+          <p className="text-[11px] text-slate-400">{SCHOOL_INFO.city}</p>
+        </div>
+
+        {/* Nav */}
+        <nav className="mt-7 space-y-1">
+          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+            Workspace
+          </p>
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`relative flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition ${
                   active
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                    ? 'bg-teal-500/15 text-teal-200 ring-1 ring-inset ring-teal-400/25'
+                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
-                {item.badge > 0 && (
-                  <span className="ml-0.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="flex items-center gap-2.5">
+                  <Icon
+                    className={`h-4 w-4 ${active ? 'text-teal-300' : 'text-slate-500 group-hover:text-slate-300'}`}
+                  />
+                  {item.label}
+                </span>
+                {item.badge > 0 ? (
+                  <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300 ring-1 ring-inset ring-rose-400/25">
                     {item.badge}
                   </span>
-                )}
-                {item.highlight && !active && (
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                )}
+                ) : item.liveDot ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-400 animate-subtle-pulse" />
+                ) : null}
               </button>
             );
           })}
+        </nav>
+      </div>
+
+      {/* Bottom Compliance & Engine Status */}
+      <div className="space-y-3">
+        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-400" />
+              Compliance Active
+            </span>
+            <span
+              className={`h-2 w-2 rounded-full ${withinWindow ? 'bg-emerald-400' : 'bg-rose-400'}`}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+            DPDP consent verified. Turn-1 AI disclosure & RPV enforced before quoting dues.
+          </p>
+          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[10px]">
+            <span className="text-slate-500">Engine</span>
+            <span className="font-mono font-semibold uppercase text-teal-300">
+              {providerLabel}
+            </span>
+          </div>
         </div>
-      </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {activeTab === 'overview' && (
-          <OverviewTab
-            students={students}
-            analytics={analytics}
-            openEscalationsCount={openEscCount}
-            onCallStudent={handleCallStudent}
-            onOpenEscalations={() => setActiveTab('escalations')}
+        <button
+          onClick={handleResetDemo}
+          disabled={resetting}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] py-2 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50"
+        >
+          <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} />
+          Reset Demo Data
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#F6F7F9]">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 lg:fixed lg:inset-y-0 lg:flex lg:flex-col">
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
           />
-        )}
-
-        {activeTab === 'voice' && (
-          <VoiceSimulatorTab
-            students={students}
-            activeStudentId={activeStudentId}
-            simulatedHour={simulatedHour}
-            backendOnline={backendOnline}
-            onSelectStudent={setActiveStudentId}
-            onAfterTurn={loadAll}
-            onOfflineUpdate={handleOfflineUpdate}
-          />
-        )}
-
-        {activeTab === 'escalations' && (
-          <EscalationTab
-            escalations={escalations}
-            students={students}
-            onResolveStudent={handleResolveEscalation}
-            onCallStudent={handleCallStudent}
-          />
-        )}
-
-        {activeTab === 'analytics' && (
-          <AnalyticsTab students={students} analytics={analytics} />
-        )}
-      </main>
-
-      <footer className="mt-8 border-t border-slate-200 bg-white py-4">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-[11px] text-slate-500 sm:flex-row sm:px-6">
-          <span>
-            <strong>ShikshaSetu Voice</strong> — Empathetic Vernacular Voice AI for School Fee Recovery
-          </span>
-          <span>
-            {backendOnline
-              ? 'Connected to FastAPI backend (/api/*)'
-              : 'Offline Smart Demo Mode (start backend on :8000 for live DB persistence)'}
-          </span>
+          <div className="relative flex w-64 max-w-full flex-1 flex-col">
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute right-3 top-4 z-10 rounded-lg bg-white/10 p-1.5 text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <SidebarContent />
+          </div>
         </div>
-      </footer>
+      )}
+
+      {/* Main Content */}
+      <div className="flex flex-1 flex-col lg:pl-64">
+        {/* Clean Top Bar */}
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-[#F6F7F9]/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 lg:hidden"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+              <div>
+                <h1 className="font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                  {currentMeta.title}
+                </h1>
+                <p className="hidden text-xs text-slate-500 sm:block">
+                  {currentMeta.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {/* Simulated IST Hour Toggle */}
+              <button
+                onClick={() => setSimulatedHour((h) => (h === 11 ? 21 : 11))}
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                  withinWindow
+                    ? 'border-emerald-200/80 bg-white text-emerald-700 hover:bg-emerald-50'
+                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                }`}
+                title="Click to test RBI 8:00 AM–7:00 PM IST calling-window block"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                <span className="tabular-nums">
+                  {String(simulatedHour).padStart(2, '0')}:00 IST
+                </span>
+                <span
+                  className={`hidden rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase sm:inline ${
+                    withinWindow
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-rose-200 text-rose-800'
+                  }`}
+                >
+                  {withinWindow ? 'Open' : 'Blocked'}
+                </span>
+              </button>
+
+              {activeTab !== 'voice' && (
+                <button
+                  onClick={() => setActiveTab('voice')}
+                  className="hidden items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 sm:inline-flex"
+                >
+                  Start Demo Call
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Page Container */}
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-5 py-6 sm:px-8">
+          {activeTab === 'overview' && (
+            <OverviewTab
+              students={students}
+              analytics={analytics}
+              openEscalationsCount={openEscCount}
+              onCallStudent={handleCallStudent}
+              onOpenEscalations={() => setActiveTab('escalations')}
+            />
+          )}
+
+          {activeTab === 'voice' && (
+            <VoiceSimulatorTab
+              students={students}
+              activeStudentId={activeStudentId}
+              simulatedHour={simulatedHour}
+              backendOnline={backendOnline}
+              onSelectStudent={setActiveStudentId}
+              onAfterTurn={loadAll}
+              onOfflineUpdate={handleOfflineUpdate}
+            />
+          )}
+
+          {activeTab === 'escalations' && (
+            <EscalationTab
+              escalations={escalations}
+              students={students}
+              onResolveStudent={handleResolveEscalation}
+              onCallStudent={handleCallStudent}
+            />
+          )}
+
+          {activeTab === 'analytics' && (
+            <AnalyticsTab students={students} analytics={analytics} />
+          )}
+        </main>
+      </div>
     </div>
   );
 }

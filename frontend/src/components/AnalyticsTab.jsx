@@ -14,11 +14,11 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-import { TrendingUp, Calculator, ShieldCheck, IndianRupee } from 'lucide-react';
+import { TrendingUp, ShieldCheck } from 'lucide-react';
 import { LANG_LABELS, WEEKLY_RECOVERY_TREND } from '../data/mockData';
 import { formatINR } from '../services/api';
 
-const PIE_COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9'];
+const PIE_COLORS = ['#0D9488', '#0F172A', '#F59E0B', '#64748B'];
 
 export default function AnalyticsTab({ students, analytics }) {
   const [totalStudents, setTotalStudents] = useState(1000);
@@ -56,34 +56,36 @@ export default function AnalyticsTab({ students, analytics }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                Weekly Fee Recovery: Manual Clerk vs. ShikshaSetu AI
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Weekly Fee Recovery Velocity
               </h3>
               <p className="text-xs text-slate-500">
-                Illustrative benchmark (₹ collected/day for ~920-student school)
+                Illustrative benchmark · Manual clerk vs. ShikshaSetu AI
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-              <TrendingUp className="h-3.5 w-3.5" /> 3.1x faster cash-in
+            <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
+              <TrendingUp className="h-3.5 w-3.5" /> 3.1× faster cash-in
             </span>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={WEEKLY_RECOVERY_TREND}>
                 <defs>
-                  <linearGradient id="feeSetuGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.02} />
+                  <linearGradient id="tealGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0.01} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#64748b' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis
                   tickFormatter={(v) => `₹${v / 1000}k`}
-                  tick={{ fontSize: 12, fill: '#64748b' }}
+                  tick={{ fontSize: 12, fill: '#64748B' }}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <Tooltip formatter={(val) => formatINR(val)} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -91,27 +93,27 @@ export default function AnalyticsTab({ students, analytics }) {
                   type="monotone"
                   dataKey="feeSetuAI"
                   name="ShikshaSetu AI"
-                  stroke="#4f46e5"
+                  stroke="#0D9488"
                   strokeWidth={2.5}
-                  fill="url(#feeSetuGrad)"
+                  fill="url(#tealGrad)"
                 />
                 <Area
                   type="monotone"
                   dataKey="manualClerk"
                   name="Manual Clerk"
-                  stroke="#94a3b8"
-                  strokeWidth={2}
-                  fillOpacity={0.08}
-                  fill="#94a3b8"
+                  stroke="#94A3B8"
+                  strokeWidth={1.75}
+                  fill="transparent"
+                  strokeDasharray="4 4"
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
-          <h3 className="text-sm font-bold text-slate-900">Preferred Language Split</h3>
-          <p className="mb-3 text-xs text-slate-500">Live from /api/analytics</p>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
+          <h3 className="font-display text-sm font-bold text-slate-900">Language Distribution</h3>
+          <p className="mb-3 text-xs text-slate-500">Live parent preferences from queue</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -121,7 +123,7 @@ export default function AnalyticsTab({ students, analytics }) {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius={56}
+                  innerRadius={58}
                   outerRadius={86}
                   paddingAngle={4}
                 >
@@ -138,88 +140,93 @@ export default function AnalyticsTab({ students, analytics }) {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
-          <h3 className="text-sm font-bold text-slate-900">Live Account Outcomes</h3>
-          <p className="mb-4 text-xs text-slate-500">
-            Updates dynamically as you run calls or reset demo
-          </p>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-6">
+          <h3 className="font-display text-sm font-bold text-slate-900">Account Status Mix</h3>
+          <p className="mb-4 text-xs text-slate-500">Live rollup across seeded & updated records</p>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={statusData} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
+              <BarChart data={statusData} layout="vertical" margin={{ left: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={115}
+                  width={110}
                   tick={{ fontSize: 11, fill: '#334155' }}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <Tooltip />
-                <Bar dataKey="count" name="Students" fill="#10b981" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="count" name="Parents" fill="#0F172A" radius={[0, 6, 6, 0]} barSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-sm lg:col-span-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-white/10 p-2">
-                <Calculator className="h-4 w-4 text-emerald-300" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold">School ROI Calculator</h3>
-                <p className="text-[11px] text-indigo-200">
-                  Telecaller vs. ShikshaSetu AI (Estimate)
-                </p>
-              </div>
-            </div>
-            <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-              Live Slider
-            </span>
-          </div>
-
-          <div className="mt-5">
-            <div className="flex justify-between text-xs">
-              <span className="text-indigo-200">School Strength</span>
-              <span className="font-bold text-white">
-                {totalStudents} students (~{latePayers} late payers/mo)
+        {/* Minimal Executive ROI Card */}
+        <div className="flex flex-col justify-between rounded-2xl bg-[#0B1120] p-6 text-white shadow-soft lg:col-span-6">
+          <div>
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-300">
+                School ROI Estimator
+              </p>
+              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-slate-300">
+                Interactive Estimate
               </span>
             </div>
-            <input
-              type="range"
-              min={300}
-              max={2000}
-              step={100}
-              value={totalStudents}
-              onChange={(e) => setTotalStudents(Number(e.target.value))}
-              className="mt-2 w-full accent-emerald-400"
-            />
+
+            <div className="mt-5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs text-slate-400">School Strength</span>
+                <span className="font-mono text-sm font-bold text-white tabular-nums">
+                  {totalStudents} students{' '}
+                  <span className="text-xs font-normal text-slate-400">
+                    (~{latePayers} overdue/mo)
+                  </span>
+                </span>
+              </div>
+              <input
+                type="range"
+                min={300}
+                max={2000}
+                step={100}
+                value={totalStudents}
+                onChange={(e) => setTotalStudents(Number(e.target.value))}
+                className="mt-3 w-full accent-teal-400"
+              />
+            </div>
+
+            <div className="mt-6 grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400">Telecaller</p>
+                <p className="mt-1 font-mono text-base font-bold text-slate-200 tabular-nums">
+                  {formatINR(clerkCost)}
+                </p>
+                <p className="text-[10px] text-slate-500">per month</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
+                <p className="text-[10px] uppercase tracking-wider text-slate-400">ShikshaSetu</p>
+                <p className="mt-1 font-mono text-base font-bold text-teal-300 tabular-nums">
+                  {formatINR(aiPlanCost)}
+                </p>
+                <p className="text-[10px] text-slate-500">per month</p>
+              </div>
+              <div className="rounded-xl border border-teal-400/30 bg-teal-500/15 p-3.5">
+                <p className="text-[10px] uppercase tracking-wider text-teal-200">Saved</p>
+                <p className="mt-1 font-mono text-base font-bold text-white tabular-nums">
+                  {formatINR(monthlySavings)}
+                </p>
+                <p className="text-[10px] text-teal-200/80">per month</p>
+              </div>
+            </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] text-indigo-200">Human Telecaller</p>
-              <p className="mt-1 text-sm font-bold text-rose-300">{formatINR(clerkCost)}/mo</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] text-indigo-200">ShikshaSetu AI</p>
-              <p className="mt-1 text-sm font-bold text-emerald-300">{formatINR(aiPlanCost)}/mo</p>
-            </div>
-            <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/20 p-3">
-              <p className="text-[10px] text-emerald-200">Net Savings</p>
-              <p className="mt-1 text-sm font-bold text-white">{formatINR(monthlySavings)}/mo</p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-indigo-200">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              No RBI lending license required
+          <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-3.5 text-[11px] text-slate-400">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-400" />
+              Zero NBFC underwriting or RBI lending license
             </span>
-            <span className="flex items-center gap-1 font-semibold text-white">
-              <IndianRupee className="h-3 w-3" /> ~₹4.50/min COGS
-            </span>
+            <span className="font-mono font-semibold text-white">~₹4.50/min COGS</span>
           </div>
         </div>
       </div>
