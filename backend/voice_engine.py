@@ -327,11 +327,30 @@ Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, lan
         return None
 
 
+SARVAM_LOCALE_MAP: dict[str, str] = {
+    "hi": "hi-IN",
+    "hinglish": "hi-IN",
+    "en": "en-IN",
+    "bn": "bn-IN",
+    "gu": "gu-IN",
+    "kn": "kn-IN",
+    "ml": "ml-IN",
+    "mr": "mr-IN",
+    "or": "od-IN",  # Sarvam Bulbul uses od-IN for Odia
+    "pa": "pa-IN",
+    "ta": "ta-IN",
+    "te": "te-IN",
+}
+
+
 async def _try_sarvam_tts(text: str, language: str) -> str | None:
     api_key = os.getenv("SARVAM_API_KEY", "").strip()
     if not api_key:
         return None
-    target_lang = "en-IN" if language == "en" else "hi-IN"
+    target_lang = SARVAM_LOCALE_MAP.get(language.lower().strip())
+    if not target_lang:
+        # Non-Sarvam scheduled language: skip HTTP call to avoid HTTP 400
+        return None
     try:
         async with httpx.AsyncClient(timeout=4.0) as client:
             res = await client.post(

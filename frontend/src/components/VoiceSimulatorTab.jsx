@@ -18,7 +18,7 @@ import {
   Ban,
   AudioLines,
 } from 'lucide-react';
-import { QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
+import { INDIAN_LANGUAGES, LANG_MAP, QUICK_SCENARIOS, SCHOOL_INFO } from '../data/mockData';
 import {
   checkCompliance,
   formatINR,
@@ -130,10 +130,8 @@ export default function VoiceSimulatorTab({
     if (!student) return;
     if (complianceResult && !complianceResult.allowed) return;
 
-    const rpvGreeting =
-      lang === 'en'
-        ? `Hello, this is the AI fee assistant calling from ${SCHOOL_INFO.name} accounts desk; this call is recorded for quality. Am I speaking with ${student.parent_name}?`
-        : `Namaste! Main ${SCHOOL_INFO.name} ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Kya main ${student.parent_name} ji se baat kar rahi hoon?`;
+    const meta = LANG_MAP[lang] || LANG_MAP.hi;
+    const rpvGreeting = meta.greeting.replace('{parent}', student.parent_name);
 
     setCallActive(true);
     setTurnNumber(1);
@@ -365,12 +363,29 @@ export default function VoiceSimulatorTab({
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
+                className="max-w-[180px] rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-white outline-none"
+                title="Live Sarvam Voice (12) + WhatsApp/Text Beta (12)"
               >
-                <option value="hi" className="bg-slate-900">Hindi</option>
-                <option value="hinglish" className="bg-slate-900">Hinglish</option>
-                <option value="en" className="bg-slate-900">English</option>
+                <optgroup label="Live Sarvam Voice (12)" className="bg-slate-900 text-teal-300">
+                  {INDIAN_LANGUAGES.filter((l) => l.sarvamVoiceNative).map((l) => (
+                    <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+                      {l.name} — {l.native}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="WhatsApp / Text Beta (12)" className="bg-slate-900 text-amber-300">
+                  {INDIAN_LANGUAGES.filter((l) => !l.sarvamVoiceNative).map((l) => (
+                    <option key={l.code} value={l.code} className="bg-slate-900 text-white">
+                      {l.name} — {l.native}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
+              {LANG_MAP[lang] && !LANG_MAP[lang].sarvamVoiceNative && (
+                <span className="hidden xl:inline-flex rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-1 text-[10px] font-medium text-amber-200">
+                  WhatsApp + Text Beta · Native voice rolling out
+                </span>
+              )}
 
               <button
                 onClick={() => setVoiceEnabled((v) => !v)}

@@ -150,10 +150,17 @@ export default function OverviewTab({
               onChange={(e) => setLangFilter(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-teal-500"
             >
-              <option value="All">All languages</option>
-              <option value="hi">Hindi</option>
-              <option value="hinglish">Hinglish</option>
-              <option value="en">English</option>
+              <option value="All">All languages ({students.length})</option>
+              {Object.entries(
+                students.reduce((acc, s) => {
+                  acc[s.lang] = (acc[s.lang] || 0) + 1;
+                  return acc;
+                }, {})
+              ).map(([code, count]) => (
+                <option key={code} value={code}>
+                  {LANG_LABELS[code] || code} ({count})
+                </option>
+              ))}
             </select>
 
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-medium">
