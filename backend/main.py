@@ -24,7 +24,7 @@ from voice_engine import analyze_turn, build_upi_link, check_calling_window
 
 load_dotenv()
 
-app = FastAPI(title="ShikshaSetu Voice API", version="0.3.0")
+app = FastAPI(title="FeeSetu API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -242,7 +242,7 @@ def health() -> dict[str, Any]:
     policy = get_policy()
     return {
         "ok": True,
-        "service": "shikshasetu-voice",
+        "service": "feesetu-api",
         "providers": {
             "gemini_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
             "sarvam_configured": bool(os.getenv("SARVAM_API_KEY", "").strip()),

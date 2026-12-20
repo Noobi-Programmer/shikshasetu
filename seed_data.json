@@ -1,8 +1,8 @@
 {
   "school": {
-    "name": "ShikshaSetu Public School",
-    "upi_vpa": "fees@shikshasetu",
-    "grievance_officer": "Mrs. Sunita Sharma • grievance@shikshasetu.edu.in • +91-11-4000-1234",
+    "name": "Saraswati Vidya Mandir, Indore",
+    "upi_vpa": "fees.svm@upi",
+    "grievance_officer": "Principal Desk • principal@svm-indore.edu.in • +91-731-4001200",
     "allowed_call_window": "08:00-19:00 IST"
   },
   "students": [
@@ -164,7 +164,7 @@
       "id": "CALL-SEED-001",
       "student_id": "STU-002",
       "parent_utterance": "Yes, speaking. Please send the payment link on WhatsApp.",
-      "ai_reply": "Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Kya main Karthik Menon ji se baat kar rahi hoon? Verification ke baad maine Ananya Menon ki ₹3,200 fee ka WhatsApp Utility Template link bhej diya hai.",
+      "ai_reply": "Namaste! Main Saraswati Vidya Mandir ke accounts desk se AI sahayak bol rahi hoon; yeh call record ho rahi hai. Kya main Karthik Menon ji se baat kar rahi hoon?",
       "intent": "upi_request",
       "ptp_date": null,
       "utr_number": null,
@@ -192,7 +192,7 @@
       "id": "CALL-SEED-003",
       "student_id": "STU-005",
       "parent_utterance": "Haan Sunita bol rahi hoon. Abhi hospital mein kharcha ho gaya hai, thoda samay chahiye.",
-      "ai_reply": "Sunita Devi ji, sunkar bahut afsos hua. Aap bilkul chinta mat kijiye — main automated reminders rok rahi hoon aur Principal ji ko ek vinamra brief bhej rahi hoon. School-approved 50/50 split (₹2,700 × 2) bhi uplabdh hai.",
+      "ai_reply": "Sunita ji, yeh sunkar bahut dukh hua—parivar sabse pehle hai. Main abhi saare reminders rok rahi hoon; Principal ma'am khud aapse baat kar lengi, aur aap chahein toh fees do hisson mein de sakti hain.",
       "intent": "distress",
       "ptp_date": null,
       "utr_number": null,
@@ -206,7 +206,7 @@
       "id": "CALL-SEED-004",
       "student_id": "STU-009",
       "parent_utterance": "Ji main Manoj Tiwari hoon. Is mahine extra bus charge galat laga hai.",
-      "ai_reply": "Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon; yeh call quality ke liye record ho rahi hai. Verification ke baad aapki ₹6,100 fee breakup query ko humne Accounts Desk aur Principal office ko escalate kar diya hai.",
+      "ai_reply": "Maaf kijiye Manoj ji, hum ise turant verify kar lenge. Maine reminders rok diye hain aur Accounts Desk aapko aaj hi clear fee breakup share karega.",
       "intent": "dispute",
       "ptp_date": null,
       "utr_number": null,

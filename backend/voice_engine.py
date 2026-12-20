@@ -35,10 +35,14 @@ def check_calling_window(
     }
 
 
+def _inr(amount: int) -> str:
+    return f"₹{amount:,}"
+
+
 def build_upi_link(student_name: str, amount: int) -> str:
     note = quote_plus(f"School fee for {student_name}")
-    school = quote_plus("ShikshaSetu Public School")
-    return f"upi://pay?pa=fees@shikshasetu&pn={school}&am={amount}&cu=INR&tn={note}"
+    school = quote_plus("Saraswati Vidya Mandir, Indore")
+    return f"upi://pay?pa=fees.svm@upi&pn={school}&am={amount}&cu=INR&tn={note}"
 
 
 def extract_utr(text: str) -> str | None:
@@ -62,6 +66,10 @@ def _split_first_amount(amount_due: int, split_ratio: str) -> int:
         return amount_due // 2
 
 
+def _first_name(full_name: str) -> str:
+    return full_name.strip().split()[0] if full_name.strip() else "ji"
+
+
 def _fallback_turn(
     parent_name: str,
     student_name: str,
@@ -73,24 +81,19 @@ def _fallback_turn(
     policy: dict[str, Any],
 ) -> dict[str, Any]:
     lower = utterance.lower().strip()
+    fname = _first_name(parent_name)
     split_ratio = str(policy.get("split_ratio", "50/50"))
-    split_gap = int(policy.get("max_split_gap_days", 15))
     min_rate = float(policy.get("min_on_time_rate", 0.70))
     auto_split = bool(policy.get("auto_split_enabled", True))
     pause_on_distress = bool(policy.get("pause_on_distress", True))
-    first_amt = _split_first_amount(amount_due, split_ratio)
-    second_amt = amount_due - first_amt
     full_upi = build_upi_link(student_name, amount_due)
 
-    # Turn 1 must disclose AI + call recording and perform Right-Party Verification BEFORE quoting dues
+    # Turn 1: AI + recording disclosure + Right-Party Verification BEFORE quoting dues
     if turn_number <= 1 and any(k in lower for k in ["hello", "start", "namaste", "hi", "call start", "ring"]):
         reply = (
-            f"Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon, "
-            f"aur yeh call quality aur record ke liye record ki ja rahi hai. "
-            f"Kya main {parent_name} ji se baat kar rahi hoon?"
-        ) if language != "en" else (
-            f"Hello! I am the AI assistant calling from ShikshaSetu Public School's accounts desk. "
-            f"This call is being recorded for quality purposes. May I confirm I am speaking with {parent_name}?"
+            f"Namaste! Main Saraswati Vidya Mandir se AI sahayak bol rahi hoon, yeh call record ho rahi hai. Kya main {parent_name} ji se baat kar rahi hoon?"
+            if language != "en"
+            else f"Hello! This is the AI assistant from Saraswati Vidya Mandir, and this call is recorded. Am I speaking with {parent_name}?"
         )
         return {
             "reply_text": reply,
@@ -105,12 +108,13 @@ def _fallback_turn(
             "engine": "fallback",
         }
 
-    # Opt-out guardrail
+    # Opt-out
     if any(k in lower for k in ["stop", "mat call", "don't call", "band karo", "press 9", "opt out"]):
         return {
             "reply_text": (
-                f"Bilkul {parent_name} ji, main samajh gayi. Ab se aapko call nahi aayegi, "
-                "sirf Meta-approved neutral WhatsApp fee reminder bheja jayega. Dhanyavaad."
+                f"Bilkul {fname} ji, ab se aapko call nahi aayegi. Zaroorat hone par sirf WhatsApp par message bheja jayega."
+                if language != "en"
+                else f"Understood, {fname}. We will stop voice calls and only send essential updates on WhatsApp."
             ),
             "intent": "opt_out",
             "ptp_date": None,
@@ -123,43 +127,42 @@ def _fallback_turn(
             "engine": "fallback",
         }
 
-    # Distress / medical / family emergency
+    # Distress / emergency — warm, human, NEVER recite policy % or show Pay Now button
     if any(k in lower for k in ["hospital", "emergency", "bimar", "beemar", "naukri", "job", "paise nahi", "problem", "kharcha", "hardship", "shop"]):
         eligible_split = auto_split and (past_on_time_rate >= min_rate)
-        split_line = (
-            f" Kyunki aapka past payment record {int(past_on_time_rate * 100)}% hai (policy ≥ {int(min_rate * 100)}%), "
-            f"school-approved {split_ratio} micro-split (₹{first_amt} abhi aur ₹{second_amt} {split_gap} din baad) "
-            f"uplabdh hai — bina kisi credit check ke."
-            if eligible_split
-            else ""
-        )
-        pause_line = (
-            " Main automated reminders turant rok rahi hoon aur Principal ji ko ek vinamra brief bhej rahi hoon."
-            if pause_on_distress
-            else " Maine aapki sthiti note karke Principal office ko inform kar diya hai."
-        )
+        if language == "en":
+            split_hint = ", and you are welcome to pay in two easy parts whenever ready." if eligible_split else "."
+            reply = (
+                f"I am really sorry to hear that, {fname}—family comes first. "
+                f"I am pausing all reminders right now; Principal ma'am will reach out personally{split_hint}"
+            )
+        else:
+            split_hint = ", aur aap chahein toh fees do hisson mein de sakti hain." if eligible_split else "."
+            reply = (
+                f"{fname} ji, yeh sunkar bahut dukh hua—parivar sabse pehle hai. "
+                f"Main abhi saare reminders rok rahi hoon; Principal ma'am khud aapse baat kar lengi{split_hint}"
+            )
         return {
-            "reply_text": (
-                f"{parent_name} ji, mujhe sunkar bahut afsos hua. Aap bilkul chinta mat kijiye — "
-                f"aapke parivar ki sthiti sabse pehle hai.{pause_line}{split_line}"
-            ),
+            "reply_text": reply,
             "intent": "distress",
             "ptp_date": None,
             "distress_flag": True,
             "utr_number": None,
-            "send_upi_link": eligible_split,
+            "send_upi_link": False,
             "split_offered": eligible_split,
             "escalate_to_principal": pause_on_distress,
-            "upi_link": build_upi_link(student_name, first_amt) if eligible_split else None,
+            "upi_link": None,
             "engine": "fallback",
         }
 
-    # Fee dispute
+    # Fee dispute — warm pause, NO Pay Now button
     if any(k in lower for k in ["extra", "zyada", "galat", "wrong", "dispute", "charge", "kyun laga", "bus fee"]):
         return {
             "reply_text": (
-                f"Maaf kijiye {parent_name} ji, agar fee breakup mein koi confusion hai toh hum ise turant verify karenge. "
-                "Maine automated reminders pause kar diye hain aur aapki query Accounts Desk aur Principal office ko escalate kar di hai."
+                f"Maaf kijiye {fname} ji, hum fee breakup abhi check karwa lete hain. "
+                "Reminders rok diye hain—Accounts Desk aaj hi aapse clear detail share karega."
+                if language != "en"
+                else f"Sorry about the confusion, {fname}. I have paused reminders and asked our Accounts Desk to share the itemized fee breakup today."
             ),
             "intent": "dispute",
             "ptp_date": None,
@@ -178,8 +181,7 @@ def _fallback_turn(
         if utr:
             return {
                 "reply_text": (
-                    f"Bahut dhanyavaad {parent_name} ji! Maine aapka UTR number {utr} note kar liya hai. "
-                    "Accounts team verify karke WhatsApp par receipt bhej degi."
+                    f"Bahut dhanyavaad {fname} ji! Maine UTR {utr} note kar liya hai; Accounts team verify karke WhatsApp par receipt bhej degi."
                 ),
                 "intent": "already_paid",
                 "ptp_date": None,
@@ -193,17 +195,16 @@ def _fallback_turn(
             }
         return {
             "reply_text": (
-                f"Dhanyavaad {parent_name} ji! Kya aap apna 12-digit UTR number share kar sakte hain? "
-                "Maine WhatsApp par UTR verification link bhi bhej diya hai."
+                f"Dhanyavaad {fname} ji, main abhi check karwa leti hoon. Kripya apna 12-digit UTR number ya screenshot WhatsApp par bhej dijiyega."
             ),
             "intent": "already_paid",
             "ptp_date": None,
             "distress_flag": False,
             "utr_number": None,
-            "send_upi_link": True,
+            "send_upi_link": False,
             "split_offered": False,
             "escalate_to_principal": False,
-            "upi_link": full_upi,
+            "upi_link": None,
             "engine": "fallback",
         }
 
@@ -213,8 +214,9 @@ def _fallback_turn(
     ):
         return {
             "reply_text": (
-                f"Ji zaroor {parent_name} ji! Maine {student_name} ki ₹{amount_due} ki school fee ke liye "
-                "neutral WhatsApp Utility Template ke saath secure UPI link bhej diya hai."
+                f"Ji zaroor {fname} ji! Maine {student_name} ki {_inr(amount_due)} fee ka secure UPI link WhatsApp par bhej diya hai."
+                if language != "en"
+                else f"Certainly, {fname}. I have sent the secure UPI link for {student_name}'s {_inr(amount_due)} fee on WhatsApp."
             ),
             "intent": "upi_request",
             "ptp_date": None,
@@ -232,8 +234,9 @@ def _fallback_turn(
         ptp_date = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d") if "kal" in lower else _next_friday_iso()
         return {
             "reply_text": (
-                f"Bahut accha {parent_name} ji, dhanyavaad! Maine {ptp_date} ko ₹{amount_due} ka "
-                "Promise-to-Pay note kar liya hai. Aasani ke liye maine WhatsApp par secure UPI link bhej diya hai."
+                f"Dhanyavaad {fname} ji, maine {ptp_date} ka note kar liya hai. Aapki suvidha ke liye WhatsApp par secure UPI link bhej diya hai."
+                if language != "en"
+                else f"Thank you, {fname}. I have noted {ptp_date} and sent the secure UPI link on WhatsApp for convenience."
             ),
             "intent": "ptp",
             "ptp_date": ptp_date,
@@ -246,18 +249,9 @@ def _fallback_turn(
             "engine": "fallback",
         }
 
-    # Default polite RPV + reminder
-    prefix = (
-        "Namaste! Main ShikshaSetu Public School ke accounts desk se AI sahayak bol rahi hoon "
-        "(yeh call record ki ja rahi hai). "
-        if turn_number <= 1
-        else ""
-    )
+    prefix = "Namaste! Main Saraswati Vidya Mandir se AI sahayak bol rahi hoon, yeh call record ho rahi hai. " if turn_number <= 1 else ""
     return {
-        "reply_text": (
-            f"{prefix}Kya main {parent_name} ji se baat kar rahi hoon? "
-            "Verification ke baad hi main fee details share karungi."
-        ),
+        "reply_text": f"{prefix}Kya main {parent_name} ji se baat kar rahi hoon?",
         "intent": "rpv_disclosure",
         "ptp_date": None,
         "distress_flag": False,
@@ -286,34 +280,21 @@ async def _try_gemini(
 
     min_rate = float(policy.get("min_on_time_rate", 0.70))
     auto_split = bool(policy.get("auto_split_enabled", True))
-    split_ratio = str(policy.get("split_ratio", "50/50"))
-    split_gap = int(policy.get("max_split_gap_days", 15))
     pause_on_distress = bool(policy.get("pause_on_distress", True))
-    first_amt = _split_first_amount(amount_due, split_ratio)
 
-    system_prompt = f"""You are ShikshaSetu Voice AI, a warm, empathetic school accounts desk assistant for ShikshaSetu Public School.
-Strict Compliance Rules:
-1. If turn_number == 1, disclose that you are an AI assistant, that the call is being recorded, and perform Right-Party Verification (confirm speaking with {parent_name}) BEFORE quoting any overdue rupee amount.
-2. NEVER threaten withholding report cards, exams, or contacting relatives.
-3. Live School Policy: auto_split_enabled={auto_split}, min_on_time_rate={min_rate}, split_ratio={split_ratio}, max_split_gap_days={split_gap}, pause_on_distress={pause_on_distress}.
-4. Speak concisely (2-3 short sentences) in language '{language}'.
-5. Output STRICT JSON with keys:
-   reply_text (string),
-   intent (one of: rpv_disclosure, ptp, already_paid, distress, upi_request, dispute, opt_out),
-   ptp_date (YYYY-MM-DD or null),
-   distress_flag (boolean),
-   utr_number (string or null),
-   send_upi_link (boolean),
-   split_offered (boolean; only true for distress when auto_split_enabled and past_on_time_rate >= min_on_time_rate),
-   escalate_to_principal (boolean).
-Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, turn_number={turn_number}, past_on_time_rate={past_on_time_rate}.
+    system_prompt = f"""You are the warm, natural AI assistant calling from Saraswati Vidya Mandir, Indore.
+Rules:
+1. Keep every reply to MAX 2 short, natural spoken sentences (25-35 words). Sound like a kind human phone call.
+2. NEVER mention percentages, internal rules, credit checks, or "(policy >= 70%)" to the parent.
+3. If turn_number == 1, disclose you are an AI assistant, the call is recorded, and confirm speaking with {parent_name} BEFORE quoting dues.
+4. For distress or dispute, pause reminders, set send_upi_link=false, escalate_to_principal=true.
+5. Output STRICT JSON: reply_text, intent (rpv_disclosure|ptp|already_paid|distress|upi_request|dispute|opt_out), ptp_date (YYYY-MM-DD|null), distress_flag (bool), utr_number (string|null), send_upi_link (bool), split_offered (bool), escalate_to_principal (bool).
+Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, lang={language}, turn={turn_number}, on_time_eligible={auto_split and past_on_time_rate >= min_rate}.
 """
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     payload = {
-        "contents": [
-            {"role": "user", "parts": [{"text": f"{system_prompt}\nParent said: {utterance}"}]}
-        ],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+        "contents": [{"role": "user", "parts": [{"text": f"{system_prompt}\nParent: {utterance}"}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
     }
 
     try:
@@ -321,32 +302,25 @@ Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, tur
             res = await client.post(url, json=payload)
             if res.status_code != 200:
                 return None
-            data = res.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            text = res.json()["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(text)
             intent = parsed.get("intent", "rpv_disclosure")
             if intent not in ALLOWED_INTENTS:
                 intent = "rpv_disclosure"
-            split_offered = (
-                bool(parsed.get("split_offered", False))
-                and auto_split
-                and (past_on_time_rate >= min_rate)
-            )
-            send_upi = bool(parsed.get("send_upi_link", False))
-            upi_amt = first_amt if split_offered else amount_due
-            escalate = bool(parsed.get("escalate_to_principal", False))
-            if intent == "distress":
-                escalate = pause_on_distress
+            is_pause = intent in {"distress", "dispute"}
+            split_offered = bool(parsed.get("split_offered", False)) and auto_split and (past_on_time_rate >= min_rate)
+            send_upi = False if is_pause else bool(parsed.get("send_upi_link", False))
+            escalate = pause_on_distress if intent == "distress" else bool(parsed.get("escalate_to_principal", False))
             return {
                 "reply_text": str(parsed.get("reply_text", "")),
                 "intent": intent,
                 "ptp_date": parsed.get("ptp_date"),
-                "distress_flag": bool(parsed.get("distress_flag", False)),
+                "distress_flag": bool(parsed.get("distress_flag", False)) or intent == "distress",
                 "utr_number": parsed.get("utr_number"),
                 "send_upi_link": send_upi,
                 "split_offered": split_offered,
                 "escalate_to_principal": escalate,
-                "upi_link": build_upi_link(student_name, upi_amt) if send_upi else None,
+                "upi_link": build_upi_link(student_name, amount_due) if send_upi else None,
                 "engine": "gemini-2.5-flash",
             }
     except Exception:
@@ -397,6 +371,5 @@ async def analyze_turn(
         result = _fallback_turn(
             parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate, active_policy
         )
-    audio_b64 = await _try_sarvam_tts(result["reply_text"], language)
-    result["audio_base64"] = audio_b64
+    result["audio_base64"] = await _try_sarvam_tts(result["reply_text"], language)
     return result

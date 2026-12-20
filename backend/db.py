@@ -30,7 +30,7 @@ def build_compliance_audit(
         "trai_a2p_status": "DLT Pre-Declared A2P CLI",
         "whatsapp_policy": "Meta Neutral Utility Template (₹0.115 + GST) — Non-Debt Framing",
         "retention_policy": "6-Month Immutable Audio & Transcript Vault (RBI Jan 2027 Standard)",
-        "grievance_officer": "Principal Desk • grievance@svm-indore.edu.in • +91-731-4001200",
+        "grievance_officer": "Principal Desk • principal@svm-indore.edu.in • +91-731-4001200",
     }
 
 
