@@ -18,14 +18,18 @@ ALLOWED_INTENTS = {
 }
 
 
-def check_calling_window(simulated_hour: int | None = None) -> dict[str, Any]:
-    start_hour = int(os.getenv("ALLOWED_CALL_START_HOUR", "8"))
-    end_hour = int(os.getenv("ALLOWED_CALL_END_HOUR", "19"))
+def check_calling_window(
+    simulated_hour: int | None = None,
+    start_hour: int | None = None,
+    end_hour: int | None = None,
+) -> dict[str, Any]:
+    s_hour = start_hour if start_hour is not None else int(os.getenv("ALLOWED_CALL_START_HOUR", "8"))
+    e_hour = end_hour if end_hour is not None else int(os.getenv("ALLOWED_CALL_END_HOUR", "19"))
     hour = simulated_hour if simulated_hour is not None else datetime.now().hour
-    within = start_hour <= hour < end_hour
+    within = s_hour <= hour < e_hour
     return {
         "within_calling_hours": within,
-        "window": f"{start_hour:02d}:00-{end_hour:02d}:00 IST",
+        "window": f"{s_hour:02d}:00-{e_hour:02d}:00 IST",
         "evaluated_hour": hour,
         "simulated": simulated_hour is not None,
     }
@@ -50,6 +54,14 @@ def _next_friday_iso() -> str:
     return (today + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
 
 
+def _split_first_amount(amount_due: int, split_ratio: str) -> int:
+    try:
+        p1, p2 = [float(x.strip()) for x in split_ratio.split("/")]
+        return int(round(amount_due * (p1 / (p1 + p2))))
+    except Exception:
+        return amount_due // 2
+
+
 def _fallback_turn(
     parent_name: str,
     student_name: str,
@@ -58,9 +70,16 @@ def _fallback_turn(
     language: str,
     turn_number: int,
     past_on_time_rate: float,
+    policy: dict[str, Any],
 ) -> dict[str, Any]:
     lower = utterance.lower().strip()
-    half_amount = amount_due // 2
+    split_ratio = str(policy.get("split_ratio", "50/50"))
+    split_gap = int(policy.get("max_split_gap_days", 15))
+    min_rate = float(policy.get("min_on_time_rate", 0.70))
+    auto_split = bool(policy.get("auto_split_enabled", True))
+    pause_on_distress = bool(policy.get("pause_on_distress", True))
+    first_amt = _split_first_amount(amount_due, split_ratio)
+    second_amt = amount_due - first_amt
     full_upi = build_upi_link(student_name, amount_due)
 
     # Turn 1 must disclose AI + call recording and perform Right-Party Verification BEFORE quoting dues
@@ -106,18 +125,23 @@ def _fallback_turn(
 
     # Distress / medical / family emergency
     if any(k in lower for k in ["hospital", "emergency", "bimar", "beemar", "naukri", "job", "paise nahi", "problem", "kharcha", "hardship", "shop"]):
-        eligible_split = past_on_time_rate >= 0.70
+        eligible_split = auto_split and (past_on_time_rate >= min_rate)
         split_line = (
-            f" Kyunki aapka past payment record accha raha hai, school-approved 50/50 split "
-            f"(₹{half_amount} abhi aur ₹{amount_due - half_amount} 15 din baad) ka option bhi uplabdh hai — bina kisi credit check ke."
+            f" Kyunki aapka past payment record {int(past_on_time_rate * 100)}% hai (policy ≥ {int(min_rate * 100)}%), "
+            f"school-approved {split_ratio} micro-split (₹{first_amt} abhi aur ₹{second_amt} {split_gap} din baad) "
+            f"uplabdh hai — bina kisi credit check ke."
             if eligible_split
             else ""
+        )
+        pause_line = (
+            " Main automated reminders turant rok rahi hoon aur Principal ji ko ek vinamra brief bhej rahi hoon."
+            if pause_on_distress
+            else " Maine aapki sthiti note karke Principal office ko inform kar diya hai."
         )
         return {
             "reply_text": (
                 f"{parent_name} ji, mujhe sunkar bahut afsos hua. Aap bilkul chinta mat kijiye — "
-                f"aapke parivar ki sthiti sabse pehle hai. Main automated reminders turant rok rahi hoon "
-                f"aur Principal ji ko ek vinamra brief bhej rahi hoon.{split_line}"
+                f"aapke parivar ki sthiti sabse pehle hai.{pause_line}{split_line}"
             ),
             "intent": "distress",
             "ptp_date": None,
@@ -125,8 +149,8 @@ def _fallback_turn(
             "utr_number": None,
             "send_upi_link": eligible_split,
             "split_offered": eligible_split,
-            "escalate_to_principal": True,
-            "upi_link": build_upi_link(student_name, half_amount) if eligible_split else None,
+            "escalate_to_principal": pause_on_distress,
+            "upi_link": build_upi_link(student_name, first_amt) if eligible_split else None,
             "engine": "fallback",
         }
 
@@ -254,24 +278,33 @@ async def _try_gemini(
     language: str,
     turn_number: int,
     past_on_time_rate: float,
+    policy: dict[str, Any],
 ) -> dict[str, Any] | None:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
 
+    min_rate = float(policy.get("min_on_time_rate", 0.70))
+    auto_split = bool(policy.get("auto_split_enabled", True))
+    split_ratio = str(policy.get("split_ratio", "50/50"))
+    split_gap = int(policy.get("max_split_gap_days", 15))
+    pause_on_distress = bool(policy.get("pause_on_distress", True))
+    first_amt = _split_first_amount(amount_due, split_ratio)
+
     system_prompt = f"""You are ShikshaSetu Voice AI, a warm, empathetic school accounts desk assistant for ShikshaSetu Public School.
 Strict Compliance Rules:
 1. If turn_number == 1, disclose that you are an AI assistant, that the call is being recorded, and perform Right-Party Verification (confirm speaking with {parent_name}) BEFORE quoting any overdue rupee amount.
 2. NEVER threaten withholding report cards, exams, or contacting relatives.
-3. Speak concisely (2-3 short sentences) in language '{language}'.
-4. Output STRICT JSON with keys:
+3. Live School Policy: auto_split_enabled={auto_split}, min_on_time_rate={min_rate}, split_ratio={split_ratio}, max_split_gap_days={split_gap}, pause_on_distress={pause_on_distress}.
+4. Speak concisely (2-3 short sentences) in language '{language}'.
+5. Output STRICT JSON with keys:
    reply_text (string),
    intent (one of: rpv_disclosure, ptp, already_paid, distress, upi_request, dispute, opt_out),
    ptp_date (YYYY-MM-DD or null),
    distress_flag (boolean),
    utr_number (string or null),
    send_upi_link (boolean),
-   split_offered (boolean; only true for distress when past_on_time_rate >= 0.70),
+   split_offered (boolean; only true for distress when auto_split_enabled and past_on_time_rate >= min_on_time_rate),
    escalate_to_principal (boolean).
 Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, turn_number={turn_number}, past_on_time_rate={past_on_time_rate}.
 """
@@ -294,9 +327,16 @@ Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, tur
             intent = parsed.get("intent", "rpv_disclosure")
             if intent not in ALLOWED_INTENTS:
                 intent = "rpv_disclosure"
-            split_offered = bool(parsed.get("split_offered", False)) and past_on_time_rate >= 0.70
+            split_offered = (
+                bool(parsed.get("split_offered", False))
+                and auto_split
+                and (past_on_time_rate >= min_rate)
+            )
             send_upi = bool(parsed.get("send_upi_link", False))
-            upi_amt = amount_due // 2 if split_offered else amount_due
+            upi_amt = first_amt if split_offered else amount_due
+            escalate = bool(parsed.get("escalate_to_principal", False))
+            if intent == "distress":
+                escalate = pause_on_distress
             return {
                 "reply_text": str(parsed.get("reply_text", "")),
                 "intent": intent,
@@ -305,7 +345,7 @@ Context: student={student_name}, parent={parent_name}, due_inr={amount_due}, tur
                 "utr_number": parsed.get("utr_number"),
                 "send_upi_link": send_upi,
                 "split_offered": split_offered,
-                "escalate_to_principal": bool(parsed.get("escalate_to_principal", False)),
+                "escalate_to_principal": escalate,
                 "upi_link": build_upi_link(student_name, upi_amt) if send_upi else None,
                 "engine": "gemini-2.5-flash",
             }
@@ -341,13 +381,21 @@ async def analyze_turn(
     language: str = "hinglish",
     turn_number: int = 1,
     past_on_time_rate: float = 0.80,
+    policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    active_policy = policy or {
+        "auto_split_enabled": True,
+        "min_on_time_rate": 0.70,
+        "split_ratio": "50/50",
+        "max_split_gap_days": 15,
+        "pause_on_distress": True,
+    }
     result = await _try_gemini(
-        parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate
+        parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate, active_policy
     )
     if not result or not result.get("reply_text"):
         result = _fallback_turn(
-            parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate
+            parent_name, student_name, amount_due, utterance, language, turn_number, past_on_time_rate, active_policy
         )
     audio_b64 = await _try_sarvam_tts(result["reply_text"], language)
     result["audio_base64"] = audio_b64

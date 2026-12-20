@@ -1,18 +1,30 @@
+import csv
+import io
+import json
 import os
 from collections import Counter
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from db import get_conn, init_db, new_id, reset_db, rows_to_dicts
+from db import (
+    build_compliance_audit,
+    get_conn,
+    get_policy,
+    init_db,
+    new_id,
+    reset_db,
+    rows_to_dicts,
+    save_policy,
+)
 from voice_engine import analyze_turn, check_calling_window
 
 load_dotenv()
 
-app = FastAPI(title="ShikshaSetu Voice API", version="0.2.0")
+app = FastAPI(title="ShikshaSetu Voice API", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -44,19 +56,47 @@ class CallLogCreateRequest(BaseModel):
     engine: str = "fallback"
 
 
+class PolicyUpdateRequest(BaseModel):
+    auto_split_enabled: bool | None = None
+    min_on_time_rate: float | None = None
+    split_ratio: str | None = None
+    max_split_gap_days: int | None = None
+    pause_on_distress: bool | None = None
+    calling_window_start: int | None = None
+    calling_window_end: int | None = None
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
 
 
-def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest, student: Any) -> dict[str, Any]:
+def _bucket_risk(days_overdue: int) -> str:
+    if days_overdue <= 7:
+        return "gentle"
+    if days_overdue <= 30:
+        return "negotiate"
+    return "escalate"
+
+
+def _record_call_log_with_side_effects(
+    conn: Any,
+    payload: CallLogCreateRequest,
+    student: Any,
+    policy: dict[str, Any],
+) -> dict[str, Any]:
     call_id = new_id("CALL")
+    audit = build_compliance_audit(
+        calling_window_start=policy["calling_window_start"],
+        calling_window_end=policy["calling_window_end"],
+        ai_recording_disclosed=True,
+    )
     conn.execute(
         """
         INSERT INTO call_logs
         (id, student_id, parent_utterance, ai_reply, intent, ptp_date, utr_number,
-         distress_flag, split_offered, send_upi_link, escalate_to_principal, engine)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         distress_flag, split_offered, send_upi_link, escalate_to_principal, engine, compliance_audit)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             call_id,
@@ -71,10 +111,10 @@ def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest,
             int(payload.send_upi_link),
             int(payload.escalate_to_principal),
             payload.engine,
+            json.dumps(audit),
         ),
     )
 
-    # Update student status
     status_map = {
         "ptp": "ptp_scheduled",
         "already_paid": "verifying_utr",
@@ -97,13 +137,17 @@ def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest,
         (new_status, new_opt_out, payload.ptp_date, payload.utr_number, payload.student_id),
     )
 
-    # Side effect 1: Upsert/deduplicate open escalations per student_id
+    # Upsert/deduplicate open escalations per student_id
     escalation_id = None
     if payload.escalate_to_principal or payload.distress_flag or payload.intent == "dispute":
         reason = "distress" if payload.distress_flag or payload.intent == "distress" else "dispute"
         summary = (
             f"Parent reported: \"{payload.parent_utterance[:140]}\""
-            + (f" • 50/50 split offered (₹{student['due'] // 2} × 2)." if payload.split_offered else "")
+            + (
+                f" • {policy['split_ratio']} split offered (₹{student['due'] // 2} × 2, {policy['max_split_gap_days']}d gap)."
+                if payload.split_offered
+                else ""
+            )
         )
         existing = conn.execute(
             "SELECT id FROM escalations WHERE student_id = ? AND status = 'open' LIMIT 1",
@@ -129,7 +173,7 @@ def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest,
                 (escalation_id, payload.student_id, call_id, reason, summary),
             )
 
-    # Side effect 2: Auto-create payments rows
+    # Auto-create payments rows
     payment_ids: list[str] = []
     if payload.split_offered:
         half = int(student["due"]) // 2
@@ -158,11 +202,18 @@ def _record_call_log_with_side_effects(conn: Any, payload: CallLogCreateRequest,
         )
         payment_ids.append(pid)
 
-    return {"call_log_id": call_id, "escalation_id": escalation_id, "payment_ids": payment_ids, "new_status": new_status}
+    return {
+        "call_log_id": call_id,
+        "escalation_id": escalation_id,
+        "payment_ids": payment_ids,
+        "new_status": new_status,
+        "compliance_audit": audit,
+    }
 
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    policy = get_policy()
     return {
         "ok": True,
         "service": "shikshasetu-voice",
@@ -170,8 +221,30 @@ def health() -> dict[str, Any]:
             "gemini_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
             "sarvam_configured": bool(os.getenv("SARVAM_API_KEY", "").strip()),
         },
-        "compliance": check_calling_window(),
+        "compliance": check_calling_window(
+            start_hour=policy["calling_window_start"],
+            end_hour=policy["calling_window_end"],
+        ),
     }
+
+
+@app.get("/api/policy")
+def read_policy() -> dict[str, Any]:
+    return {"ok": True, "policy": get_policy()}
+
+
+@app.put("/api/policy")
+def update_policy_endpoint(payload: PolicyUpdateRequest) -> dict[str, Any]:
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if "min_on_time_rate" in updates:
+        updates["min_on_time_rate"] = max(0.0, min(1.0, float(updates["min_on_time_rate"])))
+    if "max_split_gap_days" in updates:
+        updates["max_split_gap_days"] = max(1, min(60, int(updates["max_split_gap_days"])))
+    if "calling_window_start" in updates:
+        updates["calling_window_start"] = max(0, min(23, int(updates["calling_window_start"])))
+    if "calling_window_end" in updates:
+        updates["calling_window_end"] = max(1, min(24, int(updates["calling_window_end"])))
+    return {"ok": True, "policy": save_policy(updates)}
 
 
 @app.get("/api/students")
@@ -182,6 +255,64 @@ def list_students() -> dict[str, Any]:
     return {"ok": True, "students": rows_to_dicts(rows)}
 
 
+@app.post("/api/students/import")
+async def import_students(request: Request) -> dict[str, Any]:
+    content_type = request.headers.get("content-type", "")
+    raw_rows: list[dict[str, Any]] = []
+
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        upload = form.get("file")
+        if not upload or not hasattr(upload, "read"):
+            raise HTTPException(status_code=400, detail="Missing CSV file field 'file'")
+        data = (await upload.read()).decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(data))
+        raw_rows = list(reader)
+    else:
+        body = await request.json()
+        if isinstance(body, list):
+            raw_rows = body
+        elif isinstance(body, dict) and isinstance(body.get("students"), list):
+            raw_rows = body["students"]
+        else:
+            raise HTTPException(status_code=400, detail="Provide a JSON array, {'students': [...]}, or CSV upload")
+
+    if not raw_rows:
+        raise HTTPException(status_code=400, detail="No rows found to import")
+
+    conn = get_conn()
+    existing_count = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+    imported: list[dict[str, Any]] = []
+    for idx, r in enumerate(raw_rows, start=1):
+        student_name = str(r.get("student_name") or r.get("Student Name") or r.get("name") or f"Imported Student {idx}").strip()
+        parent_name = str(r.get("parent_name") or r.get("Parent Name") or r.get("parent") or "Parent").strip()
+        class_name = str(r.get("class_name") or r.get("Class") or "Class 8A").strip()
+        phone = str(r.get("phone") or r.get("Phone") or "+91-9800000000").strip()
+        due = int(float(r.get("due") or r.get("amount_due") or r.get("Amount Due") or 2000))
+        days_overdue = int(float(r.get("days_overdue") or r.get("Days Overdue") or 5))
+        lang = str(r.get("lang") or r.get("language") or "hinglish").strip().lower()
+        if lang not in {"hi", "en", "hinglish"}:
+            lang = "hinglish"
+        past_rate = float(r.get("past_on_time_rate") or 0.80)
+        risk = _bucket_risk(days_overdue)
+        sid = str(r.get("id") or f"STU-{existing_count + idx:03d}")
+
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO students
+            (id, student_name, class_name, parent_name, phone, due, days_overdue,
+             lang, risk, status, opt_out, consent_given, past_on_time_rate)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, 1, ?)
+            """,
+            (sid, student_name, class_name, parent_name, phone, due, days_overdue, lang, risk, past_rate),
+        )
+        imported.append({"id": sid, "student_name": student_name, "due": due, "days_overdue": days_overdue, "risk": risk})
+
+    conn.commit()
+    conn.close()
+    return {"ok": True, "imported_count": len(imported), "imported": imported}
+
+
 @app.get("/api/compliance/check")
 def compliance_check(
     student_id: str = Query(...),
@@ -189,17 +320,22 @@ def compliance_check(
 ) -> dict[str, Any]:
     conn = get_conn()
     student = conn.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+    policy = get_policy(conn)
     conn.close()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
 
-    window = check_calling_window(simulated_hour)
+    window = check_calling_window(
+        simulated_hour,
+        start_hour=policy["calling_window_start"],
+        end_hour=policy["calling_window_end"],
+    )
     opt_out = bool(student["opt_out"])
     reasons: list[str] = []
     if opt_out:
         reasons.append("TRAI/DPDP Opt-Out active — WhatsApp-only communication allowed")
     if not window["within_calling_hours"]:
-        reasons.append(f"Outside RBI 08:00–19:00 IST calling window ({window['evaluated_hour']:02d}:00 IST)")
+        reasons.append(f"Blocked by RBI {window['window']} window ({window['evaluated_hour']:02d}:00 IST)")
 
     return {
         "ok": True,
@@ -216,17 +352,34 @@ def compliance_check(
 @app.get("/api/call-logs")
 def list_call_logs() -> dict[str, Any]:
     conn = get_conn()
+    policy = get_policy(conn)
     rows = conn.execute(
         """
         SELECT c.*, s.student_name, s.parent_name, s.class_name, s.due
         FROM call_logs c
         JOIN students s ON s.id = c.student_id
         ORDER BY c.created_at DESC, c.rowid DESC
-        LIMIT 50
+        LIMIT 100
         """
     ).fetchall()
     conn.close()
-    return {"ok": True, "logs": rows_to_dicts(rows)}
+    default_audit = build_compliance_audit(
+        calling_window_start=policy["calling_window_start"],
+        calling_window_end=policy["calling_window_end"],
+    )
+    logs: list[dict[str, Any]] = []
+    for r in rows:
+        item = dict(r)
+        raw_audit = item.get("compliance_audit")
+        if raw_audit:
+            try:
+                item["compliance_audit"] = json.loads(raw_audit)
+            except Exception:
+                item["compliance_audit"] = default_audit
+        else:
+            item["compliance_audit"] = default_audit
+        logs.append(item)
+    return {"ok": True, "logs": logs}
 
 
 @app.post("/api/call-logs")
@@ -236,7 +389,8 @@ def create_call_log(payload: CallLogCreateRequest) -> dict[str, Any]:
     if not student:
         conn.close()
         raise HTTPException(status_code=404, detail="Student not found")
-    effects = _record_call_log_with_side_effects(conn, payload, student)
+    policy = get_policy(conn)
+    effects = _record_call_log_with_side_effects(conn, payload, student, policy)
     conn.commit()
     conn.close()
     return {"ok": True, **effects}
@@ -295,6 +449,7 @@ async def voice_turn(payload: VoiceTurnRequest) -> dict[str, Any]:
         conn.close()
         raise HTTPException(status_code=403, detail="Student parent opted out of voice calls (WhatsApp-only)")
 
+    policy = get_policy(conn)
     lang = payload.language or student["lang"]
     result = await analyze_turn(
         parent_name=student["parent_name"],
@@ -304,6 +459,7 @@ async def voice_turn(payload: VoiceTurnRequest) -> dict[str, Any]:
         language=lang,
         turn_number=payload.turn_number,
         past_on_time_rate=float(student["past_on_time_rate"]),
+        policy=policy,
     )
 
     effects = _record_call_log_with_side_effects(
@@ -322,6 +478,7 @@ async def voice_turn(payload: VoiceTurnRequest) -> dict[str, Any]:
             engine=result["engine"],
         ),
         student,
+        policy,
     )
     conn.commit()
     conn.close()
@@ -332,7 +489,10 @@ async def voice_turn(payload: VoiceTurnRequest) -> dict[str, Any]:
         "student_name": student["student_name"],
         "parent_name": student["parent_name"],
         "amount_due": int(student["due"]),
-        "compliance": check_calling_window(),
+        "compliance": check_calling_window(
+            start_hour=policy["calling_window_start"],
+            end_hour=policy["calling_window_end"],
+        ),
         **result,
         **effects,
     }
