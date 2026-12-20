@@ -153,15 +153,7 @@ export default function VoiceSimulatorTab({
       send_upi_link: false,
       escalate_to_principal: false,
     });
-    setWhatsappItems([
-      {
-        id: `wa-init-${Date.now()}`,
-        type: 'info',
-        title: 'Meta Utility Notice',
-        body: `Namaste ${student.parent_name}, AI disclosure + Right-Party Verification (RPV) is active before sharing any dues. Reply STOP anytime for WhatsApp-only.`,
-        time: nowTime(),
-      },
-    ]);
+    setWhatsappItems([]);
     if (voiceEnabled) speakText(rpvGreeting, lang);
   };
 
@@ -761,8 +753,14 @@ export default function VoiceSimulatorTab({
                           <p className="flex items-center gap-1 font-bold text-rose-700">
                             <AlertTriangle className="h-3.5 w-3.5" /> Reminders Paused
                           </p>
-                          <p className="text-[11px] text-slate-600">
-                            Hum aapki sthiti samajhte hain. Automated calls band kar diye gaye hain. Principal ma'am aapki sahayata ke liye sampark karengi.
+                          <p className="text-[11px] leading-relaxed text-slate-600">
+                            {lang === 'ta'
+                              ? 'உங்கள் சூழ்நிலையை நாங்கள் புரிந்துகொள்கிறோம். தானியங்கி அழைப்புகள் நிறுத்தப்பட்டுள்ளன. முதல்வர் அவர்கள் விரைவில் உங்களைத் தொடர்பு கொள்வார்கள்.'
+                              : lang === 'kn'
+                              ? 'ನಿಮ್ಮ ಪರಿಸ್ಥಿತಿಯನ್ನು ನಾವು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತೇವೆ. ಸ್ವಯಂಚಾಲಿತ ಕರೆಗಳನ್ನು ನಿಲ್ಲಿಸಲಾಗಿದೆ. ಪ್ರಾಂಶುಪಾಲರು ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ.'
+                              : lang === 'en'
+                              ? 'We understand your situation. Automated calls have been paused and our Principal will reach out to support you.'
+                              : "Hum aapki sthiti samajhte hain. Automated calls band kar diye gaye hain. Principal ma'am aapki sahayata ke liye sampark karengi."}
                           </p>
                         </div>
                       )}
